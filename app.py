@@ -11,11 +11,11 @@ import pandas as pd
 import streamlit as st
 
 from agent import cv, letter, match, sources
+from agent import roles as roles_mod
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Job Hunt Agent", page_icon="🎯", layout="wide")
 
-DEFAULT_ROLES = "data analyst, business analyst, data scientist, machine learning, business intelligence, junior data"
 EXAMPLES = ("graphic designer, video editor, digital marketing, accountant, customer support, "
             "software engineer, content writer, virtual assistant, teacher, project manager")
 
@@ -33,50 +33,53 @@ def get_jobs(queries: tuple, country: str, force_token: int):
     return sources.fetch_all(list(queries), force=force_token > 0, log=lambda *_: None, country=country)
 
 
-# ---------------- sidebar: CV + search settings ----------------
-with st.sidebar:
-    st.header("1 · Your CV")
-    up = st.file_uploader("Upload CV (PDF, DOCX or TXT)", type=["pdf", "docx", "txt"])
-    default = next((p for p in ROOT.glob("my_cv.*")), None)
-    use_sample = st.checkbox("No CV handy? Try with a sample CV", key="sample")
-    if up:
-        cv_bytes, cv_name = up.getvalue(), up.name
-    elif use_sample:
-        cv_bytes, cv_name = (ROOT / "agent" / "sample_cv.txt").read_bytes(), "sample_cv.txt"
-        st.caption("Using a made-up sample CV.")
-    elif default:
-        cv_bytes, cv_name = default.read_bytes(), default.name
-        st.caption(f"Using saved CV: `{default.name}`")
-    else:
-        cv_bytes = None
-    extra = st.text_area("Anything new that is not in the CV yet? (optional)",
-                         placeholder="e.g. Built a sales dashboard (Power BI, SQL): "
-                                     "tracked monthly revenue for 3 branches.",
-                         height=110)
+st.title("🎯 Job Hunt Agent")
+st.caption("Upload your CV → it works out which jobs suit you → finds every remote job you are allowed to "
+           "apply for → scores the fit → drafts a cover letter from your own CV. Free, any field.")
+st.caption("🔒 Your CV is read only while this page is open. It is not saved or sent anywhere.")
 
-    st.header("2 · What to look for")
-    roles_text = st.text_area("Job titles to search (any field, comma separated)", DEFAULT_ROLES, height=90)
+# ---------------- CV (main area, so it is easy on phones too) ----------------
+up = st.file_uploader("📄 Upload your CV (PDF, DOCX or TXT)", type=["pdf", "docx", "txt"])
+default = next((p for p in ROOT.glob("my_cv.*")), None)
+if up:
+    cv_bytes, cv_name = up.getvalue(), up.name
+elif st.session_state.get("sample"):
+    cv_bytes, cv_name = (ROOT / "agent" / "sample_cv.txt").read_bytes(), "sample_cv.txt"
+    st.caption("Using a made-up sample CV. Upload yours above to see your own jobs.")
+elif default:
+    cv_bytes, cv_name = default.read_bytes(), default.name
+    st.caption(f"Using saved CV: `{default.name}`")
+else:
+    cv_bytes = None
+
+if not cv_bytes:
+    st.button("▶ No CV handy? Try it with a sample CV", type="primary",
+              on_click=lambda: st.session_state.update(sample=True))
+    st.stop()
+
+with st.expander("➕ Anything new that is not in your CV yet? (optional)"):
+    extra = st.text_area("Write it like a CV line", placeholder="e.g. Built a sales dashboard (Power BI, SQL): "
+                         "tracked monthly revenue for 3 branches.", height=90, label_visibility="collapsed")
+
+profile = load_profile(cv_bytes, cv_name, extra)
+suggested = roles_mod.suggest(profile)
+
+# ---------------- sidebar: search settings ----------------
+with st.sidebar:
+    st.header("What to look for")
+    st.caption("🤖 Picked from your CV. Add or remove titles as you like.")
+    roles_text = st.text_area("Job titles to search (comma separated)", ", ".join(suggested), height=110,
+                              key=f"roles_{hash((cv_name, len(cv_bytes), extra))}")
     st.caption("Any field works, e.g. " + EXAMPLES)
     roles = [r.strip().lower() for r in roles_text.replace("\n", ",").split(",") if r.strip()][:10]
     country = st.text_input("I live in (for 'can I apply?' check)", "Bangladesh")
     only_ok = st.checkbox("Only jobs open to my country", True)
-    hide_senior = st.checkbox("Hide senior / 5+ years jobs", True)
-    min_score = st.slider("Minimum match score", 0, 100, 45, 5)
+    hide_senior = st.checkbox("Hide senior / 5+ years jobs", False)
+    min_score = st.slider("Minimum match score", 0, 100, 0, 5)
     refresh = st.button("🔄 Fetch fresh jobs now")
 
-st.title("🎯 Job Hunt Agent")
-st.caption("Reads your CV → finds remote jobs (any field) you are allowed to apply for → scores the fit → "
-           "drafts a cover letter from your own CV. Free: no paid AI.")
-st.caption("🔒 Your CV is read only while this page is open. It is not saved or sent anywhere.")
-
-if not cv_bytes:
-    st.button("▶ Try it now with a sample CV", type="primary",
-              on_click=lambda: st.session_state.update(sample=True))
-    st.info("👈 Upload your CV in the left panel to start, or tick **Try with a sample CV**. "
-            "On a phone, tap **>>** at the top-left to open the panel.")
-    st.stop()
-
-profile = load_profile(cv_bytes, cv_name, extra)
+st.success("🤖 From your CV, you suit these jobs: **" + ", ".join(roles or suggested) + "**. "
+           "Searching all of them now. (Change the list in the left panel, or tap **>>** on a phone.)")
 
 if "force" not in st.session_state:
     st.session_state.force = 0
@@ -139,7 +142,7 @@ with tab_find:
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Matching jobs found", len(scored))
         k2.metric(f"Open to {country}", sum(r["eligible"] for r in scored))
-        k3.metric("Shown after filters", len(view))
+        k3.metric("Jobs you can apply to", len(view))
         k4.metric("Strong matches (≥ 65)", sum(r["score"] >= 65 for r in view))
         st.caption(f"Jobs fetched {time.strftime('%d %b %Y, %H:%M', time.localtime(ts))} · "
                    f"refreshed at most every {sources.CACHE_HOURS} h · "

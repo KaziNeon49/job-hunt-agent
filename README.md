@@ -10,6 +10,7 @@ It is **free**: no paid AI API and no account.
 ## What it does
 
 1. **Reads your CV** (PDF, DOCX or TXT): skills, skills marked "(learning)", project/experience sentences, links.
+   - **Works out which jobs suit you** (`agent/roles.py`): titles named in the CV headline plus job families whose key skills you have (e.g. Photoshop + Illustrator → graphic designer). You can edit the list.
 2. **Finds jobs** from four free public job APIs: [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), [Remotive](https://remotive.com).
    - You type any job titles; it keeps jobs whose title fits them and removes duplicates.
    - **Checks location rules**: a job limited to "USA only" is hidden if you live in Bangladesh.
@@ -68,6 +69,7 @@ agent/letter.py    cover letter drafting + .docx export
 app.py             Streamlit app
 run_agent.py       command-line daily report
 build_web.py       builds the static browser version into web/
+agent/roles.py     suggests job titles from the CV
 ```
 
 ## Being a good API citizen
