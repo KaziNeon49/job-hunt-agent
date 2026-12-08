@@ -7,12 +7,30 @@ Each source asks to be credited and linked, and not to be hit too often:
 import html
 import json
 import re
+import sys
 import time
 from pathlib import Path
 
 import requests
 
 UA = {"User-Agent": "job-hunt-agent/1.0 (personal job search)"}
+
+# In the web version the app runs inside the browser (Pyodide). Browsers block
+# sites that don't allow cross-site requests, so calls go through the hosting
+# site's own proxy paths (see web/netlify.toml) instead.
+IN_BROWSER = sys.platform == "emscripten"
+PROXY = {"https://himalayas.app/": "/proxy/himalayas/", "https://jobicy.com/": "/proxy/jobicy/",
+         "https://remoteok.com/": "/proxy/remoteok/", "https://remotive.com/": "/proxy/remotive/"}
+
+
+def _get(url, params=None, headers=None, timeout=30):
+    if IN_BROWSER:
+        from js import location  # the page's own address, e.g. https://xyz.netlify.app
+        for real, local in PROXY.items():
+            if url.startswith(real):
+                url = location.origin + local + url[len(real):]
+        return requests.get(url, params=params)  # browsers set their own User-Agent
+    return requests.get(url, params=params, headers=headers, timeout=timeout)
 CACHE = Path(__file__).resolve().parent.parent / "data" / "jobs_cache.json"
 CACHE_HOURS = 6
 
@@ -41,7 +59,7 @@ def himalayas(queries, pages=2, country=None):
     out = []
     for q in queries:
         for page in range(1, pages + 1):
-            r = requests.get("https://himalayas.app/jobs/api/search", params={"q": q, "page": page, **({"country": country} if country else {})},
+            r = _get("https://himalayas.app/jobs/api/search", params={"q": q, "page": page, **({"country": country} if country else {})},
                              headers=UA, timeout=30)
             r.raise_for_status()
             jobs = r.json().get("jobs", [])
@@ -56,12 +74,13 @@ def himalayas(queries, pages=2, country=None):
                                 sal))
             if len(jobs) < 20:
                 break
-            time.sleep(0.5)
+            if not IN_BROWSER:
+                time.sleep(0.5)
     return out
 
 
 def jobicy():
-    r = requests.get("https://jobicy.com/api/v2/remote-jobs",
+    r = _get("https://jobicy.com/api/v2/remote-jobs",
                      params={"count": 50, "industry": "data-science"}, headers=UA, timeout=30)
     r.raise_for_status()
     out = []
@@ -75,7 +94,7 @@ def jobicy():
 
 
 def remoteok():
-    r = requests.get("https://remoteok.com/api", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    r = _get("https://remoteok.com/api", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
     r.raise_for_status()
     out = []
     for j in r.json()[1:]:
@@ -88,7 +107,7 @@ def remoteok():
 
 
 def remotive():
-    r = requests.get("https://remotive.com/api/remote-jobs", headers=UA, timeout=30)
+    r = _get("https://remotive.com/api/remote-jobs", headers=UA, timeout=30)
     r.raise_for_status()
     out = []
     for j in r.json().get("jobs", []):

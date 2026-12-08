@@ -38,8 +38,12 @@ with st.sidebar:
     st.header("1 · Your CV")
     up = st.file_uploader("Upload CV (PDF, DOCX or TXT)", type=["pdf", "docx", "txt"])
     default = next((p for p in ROOT.glob("my_cv.*")), None)
+    use_sample = st.checkbox("No CV handy? Try with a sample CV")
     if up:
         cv_bytes, cv_name = up.getvalue(), up.name
+    elif use_sample:
+        cv_bytes, cv_name = (ROOT / "agent" / "sample_cv.txt").read_bytes(), "sample_cv.txt"
+        st.caption("Using a made-up sample CV.")
     elif default:
         cv_bytes, cv_name = default.read_bytes(), default.name
         st.caption(f"Using saved CV: `{default.name}`")
@@ -64,7 +68,8 @@ st.caption("Reads your CV → finds remote Data/AI jobs you are allowed to apply
 st.caption("🔒 Your CV is read only while this page is open. It is not saved or sent anywhere.")
 
 if not cv_bytes:
-    st.info("Upload your CV in the left panel to start.")
+    st.info("👈 Upload your CV in the left panel to start, or tick **Try with a sample CV**. "
+            "On a phone, tap **>>** at the top-left to open the panel.")
     st.stop()
 
 profile = load_profile(cv_bytes, cv_name, extra)

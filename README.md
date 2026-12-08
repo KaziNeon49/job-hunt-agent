@@ -2,7 +2,10 @@
 
 An agent that reads your CV, finds **remote Data / AI jobs you are actually allowed to apply for**, scores how well you fit each one, tells you which skills you are missing, and drafts a cover letter, **using only facts from your own CV**.
 
-It is **free**: no paid AI API, no account, and it runs on your own computer.
+It is **free**: no paid AI API and no account.
+
+**▶ Try it live: https://kazi-job-hunt-agent.netlify.app**
+(The first load takes 20–40 s, because the whole Python app runs inside your browser, so your CV never leaves your computer. Tick "Try with a sample CV" if you have none at hand.)
 
 ## What it does
 
@@ -42,6 +45,18 @@ python run_agent.py --top 10 --min-score 50
 
 You can schedule it with Windows Task Scheduler for a fresh list every morning.
 
+## Web version (Netlify, no server)
+
+`python build_web.py` creates `web/`. That folder is a static page that runs the same Streamlit app in the browser with [stlite](https://github.com/whitphx/stlite) (Pyodide).
+
+Two of the job APIs don't allow browser requests, so `web/_redirects` makes Netlify proxy `/proxy/<site>/…` to them. The code switches to those paths automatically when it runs in the browser (`agent/sources.py`).
+
+Deploy with:
+
+```powershell
+netlify deploy --prod --dir web
+```
+
 ## Project layout
 
 ```
@@ -52,6 +67,7 @@ agent/match.py     scoring, level check, location check, skill gaps
 agent/letter.py    cover letter drafting + .docx export
 app.py             Streamlit app
 run_agent.py       command-line daily report
+build_web.py       builds the static browser version into web/
 ```
 
 ## Being a good API citizen
