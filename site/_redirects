@@ -1,0 +1,4 @@
+/proxy/himalayas/*  https://himalayas.app/:splat  200
+/proxy/jobicy/*     https://jobicy.com/:splat     200
+/proxy/remoteok/*   https://remoteok.com/:splat   200
+/proxy/remotive/*   https://remotive.com/:splat   200

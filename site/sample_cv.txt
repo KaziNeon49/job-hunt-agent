@@ -1,0 +1,28 @@
+ALEX RAHMAN
+Junior Data Analyst
++880 1700 000000 | alex.sample@example.com
+github.com/example-analyst
+
+PROFESSIONAL SUMMARY
+Statistics graduate with hands-on experience in data cleaning, analysis and dashboards using Python, SQL and Power BI. (This is a sample CV for trying the app.)
+
+SKILLS
+Data Analysis: Python (Pandas, NumPy, Matplotlib), SQL, Excel (Pivot Tables), Statistics, Data Cleaning
+Visualization: Power BI, Tableau (learning), Dashboards
+Soft Skills: Communication, Teamwork, Problem Solving
+Languages: Bengali, English
+
+WORK EXPERIENCE
+Data Intern	Jan 2025 – Jun 2025
+Sample Retail Ltd.
+Cleaned and merged monthly sales data from 12 branches into one SQL database.
+Built a Power BI dashboard that tracked revenue, returns and top products every week.
+
+PROJECTS
+Customer Churn Analysis
+Python, Pandas, Matplotlib | github.com/example-analyst/churn
+Analysed 50,000 telecom customer records to find which plans lose the most customers.
+Showed that customers on monthly contracts left 3x more often than yearly ones.
+
+EDUCATION
+BSc in Statistics, Sample University	2020 – 2024

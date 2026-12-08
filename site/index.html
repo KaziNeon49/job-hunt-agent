@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Job Hunt — find every job your CV fits</title>
+<meta name="description" content="Upload your CV and see every remote job you can apply for from Bangladesh, with match score, deadline and a cover letter. Free." />
+<meta property="og:title" content="Job Hunt — find every job your CV fits" />
+<meta property="og:description" content="Upload your CV → matching jobs, deadlines, match score and a cover letter. Free." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23142033'/><circle cx='32' cy='32' r='15' fill='none' stroke='%23ff7a45' stroke-width='6'/><circle cx='32' cy='32' r='5' fill='%23ff7a45'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><span class="mark"></span>Job Hunt</a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#bd" class="hide-sm">Bangladesh circulars</a>
+    <a href="https://github.com/KaziNeon49/job-hunt-agent" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ HERO + UPLOAD ============ -->
+  <section class="hero" id="top">
+    <div class="hero-copy">
+      <p class="eyebrow">Free · No sign-up · Your CV stays on your device</p>
+      <h1>Find every job<br /><em>your CV fits.</em></h1>
+      <p class="lead">Drop in your CV. You get the jobs you can actually apply for from your country, how well you match each one, the deadline, and a cover letter written from your own CV.</p>
+    </div>
+
+    <div class="upload-card" id="uploadCard">
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept=".pdf,.docx,.txt" hidden />
+        <svg viewBox="0 0 48 48" class="drop-icon" aria-hidden="true"><path d="M14 30v6a4 4 0 0 0 4 4h12a4 4 0 0 0 4-4v-6" /><path d="M24 30V10m-7 7 7-7 7 7" /></svg>
+        <strong>Drop your CV here</strong>
+        <span>or <u>browse</u> · PDF, DOCX or TXT</span>
+      </label>
+      <button class="link-btn" id="sampleBtn" type="button">No CV handy? Try a sample one →</button>
+      <p class="fine" id="fileNote"></p>
+    </div>
+  </section>
+
+  <!-- ============ PROFILE / ROLES ============ -->
+  <section class="panel hidden" id="profilePanel">
+    <div class="profile-head">
+      <div class="avatar" id="avatar"></div>
+      <div>
+        <h2 id="pName"></h2>
+        <p class="muted" id="pHeadline"></p>
+      </div>
+      <button class="ghost small" id="changeCv" type="button">Change CV</button>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <h3>Jobs that suit you</h3>
+        <p class="muted small-text">Picked from your CV. Remove any, or add your own.</p>
+        <div class="chips editable" id="roleChips"></div>
+        <form class="add-role" id="addRole">
+          <input id="roleInput" placeholder="Add a job title, e.g. graphic designer" maxlength="40" />
+          <button class="ghost small" type="submit">Add</button>
+        </form>
+      </div>
+      <div>
+        <h3>Skills we found</h3>
+        <div class="chips" id="skillChips"></div>
+        <label class="country">I live in <input id="country" value="Bangladesh" /></label>
+      </div>
+    </div>
+
+    <details class="extra">
+      <summary>Something new that isn't in your CV yet?</summary>
+      <textarea id="extra" rows="3" placeholder="Write it like a CV line, e.g. Built a sales dashboard (Power BI, SQL): tracked monthly revenue for 3 branches."></textarea>
+    </details>
+
+    <button class="primary big" id="checkBtn" type="button">Check jobs for my CV</button>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section class="hidden" id="results">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="remote" role="tab">Remote jobs <span class="count" id="countRemote">0</span></button>
+      <button class="tab" data-tab="bd" role="tab">Bangladesh circulars</button>
+      <button class="tab" data-tab="saved" role="tab">My circulars <span class="count" id="countSaved">0</span></button>
+    </div>
+
+    <!-- remote -->
+    <div class="tabpane" id="pane-remote">
+      <div class="stats" id="stats"></div>
+      <div class="learn" id="learn"></div>
+      <div class="toolbar">
+        <input id="q" type="search" placeholder="Filter by title or company…" />
+        <select id="sort">
+          <option value="score">Best match</option>
+          <option value="deadline">Deadline soonest</option>
+          <option value="posted">Newest</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="hideSenior" /> Hide senior</label>
+        <label class="toggle"><input type="checkbox" id="onlyOk" checked /> Only jobs open to me</label>
+        <button class="ghost small" id="refresh" type="button" title="Fetch fresh jobs">↻ Refresh</button>
+      </div>
+      <div class="loading hidden" id="loading"><div class="spinner"></div><span id="loadingText">Looking for jobs…</span></div>
+      <div class="cards" id="cards"></div>
+      <button class="ghost more hidden" id="moreBtn" type="button">Show more</button>
+      <p class="fine source-note" id="sourceNote"></p>
+    </div>
+
+    <!-- bangladesh -->
+    <div class="tabpane hidden" id="pane-bd">
+      <div class="bd-intro" id="bd">
+        <h3>Bangladeshi circulars for your jobs</h3>
+        <p class="muted">bdjobs, LinkedIn and skill.jobs don't allow other sites to copy their circulars, so here are ready searches for each job that suits you. Open a circular, then check it below to see your match, the deadline countdown and a cover letter.</p>
+      </div>
+      <div class="bd-grid" id="bdGrid"></div>
+
+      <div class="panel inner">
+        <h3>Check a circular</h3>
+        <p class="muted small-text">Paste any circular: bdjobs, LinkedIn, Facebook, a newspaper. We read the deadline too (English or বাংলা).</p>
+        <div class="grid2">
+          <input id="cTitle" placeholder="Job title" />
+          <input id="cCompany" placeholder="Company / institution" />
+        </div>
+        <input id="cLink" placeholder="Link to the circular (optional)" />
+        <textarea id="cText" rows="7" placeholder="Paste the full circular, including the deadline line…"></textarea>
+        <button class="primary" id="cBtn" type="button">Check my fit</button>
+        <div id="cResult"></div>
+      </div>
+    </div>
+
+    <!-- saved -->
+    <div class="tabpane hidden" id="pane-saved">
+      <p class="muted">Circulars you checked, nearest deadline first. Saved only in this browser.</p>
+      <div class="cards" id="savedCards"></div>
+      <button class="ghost small hidden" id="exportSaved" type="button">Download as CSV</button>
+    </div>
+  </section>
+
+  <!-- ============ HOW ============ -->
+  <section class="how" id="how">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Reads your CV</b><span>Skills, projects and experience. Nothing is uploaded: it all runs in your browser.</span></li>
+      <li><b>Finds live jobs</b><span>From Himalayas, Jobicy, Remote OK and Remotive, keeping only jobs open to your country.</span></li>
+      <li><b>Scores your fit</b><span>Skills you have vs. the job's, how close your CV reads to the post, and the level they want.</span></li>
+      <li><b>Writes the letter</b><span>Built only from facts in your CV. Missing skills are stated honestly, never invented.</span></li>
+    </ol>
+  </section>
+</main>
+
+<!-- cover letter drawer -->
+<div class="drawer-bg hidden" id="drawerBg"></div>
+<aside class="drawer hidden" id="drawer" aria-label="Cover letter">
+  <div class="drawer-head">
+    <div><p class="eyebrow" id="dCompany"></p><h3 id="dTitle"></h3></div>
+    <button class="icon" id="dClose" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="breakdown" id="dBreak"></div>
+    <label class="eyebrow" for="dLetter">Cover letter · edit before sending</label>
+    <textarea id="dLetter" rows="18"></textarea>
+    <div class="drawer-actions">
+      <button class="primary" id="dCopy" type="button">Copy</button>
+      <button class="ghost" id="dDoc" type="button">Download Word</button>
+      <button class="ghost" id="dTxt" type="button">Download .txt</button>
+      <a class="ghost" id="dApply" target="_blank" rel="noopener">Open job ↗</a>
+    </div>
+  </div>
+</aside>
+
+<footer>
+  <p>Jobs from <a href="https://himalayas.app" target="_blank" rel="noopener">Himalayas</a>, <a href="https://jobicy.com" target="_blank" rel="noopener">Jobicy</a>, <a href="https://remoteok.com" target="_blank" rel="noopener">Remote OK</a> and <a href="https://remotive.com" target="_blank" rel="noopener">Remotive</a>. Apply on their pages.</p>
+  <p>Made by <a href="https://kazi-rashadul-haque.netlify.app" target="_blank" rel="noopener">Kazi Rashadul Haque</a> · <a href="https://github.com/KaziNeon49/job-hunt-agent" target="_blank" rel="noopener">Source code</a></p>
+</footer>
+
+<div class="toast hidden" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

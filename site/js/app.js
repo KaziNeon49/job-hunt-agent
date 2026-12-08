@@ -1,0 +1,323 @@
+import { parseCV, suggestRoles, scoreJobs, skillGaps, findDeadline, daysLeft, coverLetter, findSkills } from "./engine.js";
+import { fetchJobs } from "./sources.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PAGE = 24;
+
+const state = { cvText: "", profile: null, roles: [], scored: [], shown: PAGE, current: null, ts: 0 };
+
+// ------------------------------------------------------------ helpers
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add("hidden"), 2600);
+}
+const fmtDate = (d) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+function deadlineInfo(d) {
+  const n = daysLeft(d);
+  if (n === null) return { cls: "none", text: "No deadline in the text" };
+  if (n < 0) return { cls: "closed", text: `Closed ${fmtDate(d)}` };
+  if (n === 0) return { cls: "urgent", text: "Closes today" };
+  const cls = n <= 3 ? "urgent" : n <= 10 ? "soon" : "ok";
+  return { cls, text: `Closes ${fmtDate(d)} · ${n} day${n === 1 ? "" : "s"} left` };
+}
+const ringColor = (s) => (s >= 65 ? "var(--good)" : s >= 45 ? "var(--warn)" : "var(--bad)");
+const initials = (s) => (s || "?").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
+// ------------------------------------------------------------ reading the CV
+async function readFile(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".pdf")) {
+    const pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const c = await (await pdf.getPage(i)).getTextContent();
+      // rebuild lines from text items using their vertical position
+      let line = "", lastY = null; const lines = [];
+      for (const it of c.items) {
+        const y = Math.round(it.transform[5]);
+        if (lastY !== null && Math.abs(y - lastY) > 2) { lines.push(line); line = ""; }
+        line += (line && !line.endsWith(" ") && !it.str.startsWith(" ") ? " " : "") + it.str;
+        lastY = y;
+      }
+      lines.push(line);
+      pages.push(lines.join("\n"));
+    }
+    return pages.join("\n");
+  }
+  if (name.endsWith(".docx")) {
+    const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return r.value;
+  }
+  return file.text();
+}
+
+async function loadCV(text, label) {
+  state.cvText = text;
+  state.profile = parseCV(text);
+  state.roles = suggestRoles(state.profile);
+  $("fileNote").textContent = label;
+  renderProfile();
+  $("profilePanel").classList.remove("hidden");
+  $("results").classList.add("hidden");
+  $("profilePanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function currentProfile() {
+  const extra = $("extra").value.trim();
+  return extra ? parseCV(state.cvText + "\nPROJECTS\n" + extra) : state.profile;
+}
+
+// ------------------------------------------------------------ profile panel
+function renderProfile() {
+  const p = state.profile;
+  $("avatar").textContent = initials(p.name);
+  $("pName").textContent = p.name;
+  $("pHeadline").textContent = p.headline || `${p.skills.size} skills found in your CV`;
+  renderRoles();
+  const skills = [...p.skills].sort();
+  $("skillChips").innerHTML = skills.length
+    ? skills.map((s) => `<span class="chip">${esc(s)}</span>`).join("") +
+      [...p.learning].map((s) => `<span class="chip learn">${esc(s)} · learning</span>`).join("")
+    : `<span class="muted">We couldn't find known skills. Add a Skills section to your CV.</span>`;
+}
+function renderRoles() {
+  $("roleChips").innerHTML = state.roles.map((r, i) =>
+    `<span class="chip role">${esc(r)}<button type="button" data-i="${i}" aria-label="Remove ${esc(r)}">×</button></span>`).join("")
+    || `<span class="muted">Add at least one job title.</span>`;
+}
+$("roleChips").addEventListener("click", (e) => {
+  const i = e.target.dataset.i; if (i === undefined) return;
+  state.roles.splice(+i, 1); renderRoles();
+});
+$("addRole").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = $("roleInput").value.trim().toLowerCase();
+  if (v && !state.roles.includes(v) && state.roles.length < 10) state.roles.push(v);
+  $("roleInput").value = ""; renderRoles();
+});
+
+// ------------------------------------------------------------ upload events
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => e.dataTransfer.files[0] && handleFile(e.dataTransfer.files[0]));
+$("file").addEventListener("change", (e) => e.target.files[0] && handleFile(e.target.files[0]));
+async function handleFile(f) {
+  $("fileNote").textContent = `Reading ${f.name}…`;
+  try {
+    const text = await readFile(f);
+    if (!text.trim()) throw new Error("empty");
+    loadCV(text, `✓ ${f.name}`);
+  } catch {
+    $("fileNote").textContent = "Couldn't read that file. Try a PDF or DOCX with selectable text.";
+  }
+}
+$("sampleBtn").addEventListener("click", async () => {
+  const t = await (await fetch("sample_cv.txt")).text();
+  loadCV(t, "✓ Using a made-up sample CV");
+});
+$("changeCv").addEventListener("click", () => { $("top").scrollIntoView({ behavior: "smooth" }); $("file").click(); });
+
+// ------------------------------------------------------------ fetching + scoring
+async function runSearch(force = false) {
+  if (!state.roles.length) return toast("Add at least one job title first.");
+  $("results").classList.remove("hidden");
+  switchTab("remote");
+  $("cards").innerHTML = ""; $("stats").innerHTML = ""; $("learn").innerHTML = "";
+  $("loading").classList.remove("hidden"); $("loadingText").textContent = "Looking for jobs that fit you…";
+  $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  const country = $("country").value.trim() || "Bangladesh";
+  const done = [];
+  const { jobs, ts, errors } = await fetchJobs(state.roles, country, {
+    force, onProgress: (name, n) => { done.push(n < 0 ? `${name} ✗` : `${name} ✓`); $("loadingText").textContent = "Checked " + done.join(" · "); },
+  });
+  state.ts = ts;
+  state.scored = scoreJobs(currentProfile(), jobs, country);
+  state.shown = PAGE;
+  $("loading").classList.add("hidden");
+  $("sourceNote").textContent = `Live jobs fetched ${new Date(ts).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` +
+    (errors.length ? ` · ${errors.join(", ")} didn't answer this time` : "") + " · refreshed at most every 6 hours";
+  renderBD();
+  renderResults();
+}
+$("checkBtn").addEventListener("click", () => runSearch(false));
+$("refresh").addEventListener("click", () => runSearch(true));
+["q", "sort", "hideSenior", "onlyOk"].forEach((id) => $(id).addEventListener("input", () => { state.shown = PAGE; renderResults(); }));
+$("moreBtn").addEventListener("click", () => { state.shown += PAGE; renderResults(); });
+
+function visibleJobs() {
+  const q = $("q").value.trim().toLowerCase();
+  let v = state.scored.filter((r) => (r.eligible || !$("onlyOk").checked) && !($("hideSenior").checked && r.levelFit <= 0.25)
+    && (!q || (r.title + " " + r.company).toLowerCase().includes(q)));
+  const sort = $("sort").value;
+  if (sort === "deadline") v = [...v].sort((a, b) => (a.deadline ? +a.deadline : 9e15) - (b.deadline ? +b.deadline : 9e15));
+  if (sort === "posted") v = [...v].sort((a, b) => (b.posted || "").localeCompare(a.posted || ""));
+  return v.filter((r) => !(r.deadline && daysLeft(r.deadline) < 0));
+}
+
+function renderResults() {
+  const all = state.scored, v = visibleJobs();
+  const country = $("country").value.trim() || "Bangladesh";
+  $("countRemote").textContent = v.length;
+  $("stats").innerHTML = [
+    [all.length, "matching jobs found"], [all.filter((r) => r.eligible).length, `open to ${esc(country)}`],
+    [v.length, "you can apply to"], [v.filter((r) => r.score >= 65).length, "strong matches"],
+  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
+  const gaps = skillGaps(all.filter((r) => r.eligible));
+  $("learn").innerHTML = gaps.length ? `<b>Learn next:</b> skills your best-fit jobs ask for that your CV lacks &nbsp;` +
+    gaps.map(([s, n]) => `<span class="chip">${esc(s)} · ${n}</span>`).join(" ") : "";
+  $("cards").innerHTML = v.length ? v.slice(0, state.shown).map(cardHTML).join("")
+    : `<div class="empty">No jobs match these filters. Try adding more job titles or untick “Hide senior”.</div>`;
+  $("moreBtn").classList.toggle("hidden", v.length <= state.shown);
+}
+
+function cardHTML(r, i) {
+  const d = r.deadline ? deadlineInfo(r.deadline) : null;
+  const logo = r.logo ? `<img src="${esc(r.logo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+  return `<article class="job">
+    <div class="job-top">
+      <div class="logo">${logo || initials(r.company)}</div>
+      <div><h4>${esc(r.title)}</h4><div class="company">${esc(r.company || "Company not named")}</div></div>
+      <div class="ring" style="--p:${r.score};--c:${ringColor(r.score)}" title="Match score"><span>${r.score}</span></div>
+    </div>
+    <div class="meta">
+      ${d ? `<span class="pill dl ${d.cls}">${esc(d.text)}</span>` : ""}
+      <span class="pill">${esc(r.level)}</span>
+      ${r.salary ? `<span class="pill">${esc(r.salary)}</span>` : ""}
+      ${r.posted ? `<span class="pill">Posted ${esc(r.posted)}</span>` : ""}
+    </div>
+    <div class="chips">
+      ${r.matched.slice(0, 4).map((s) => `<span class="chip have">✓ ${esc(s)}</span>`).join("")}
+      ${r.missing.slice(0, 3).map((s) => `<span class="chip miss">✗ ${esc(s)}</span>`).join("")}
+    </div>
+    <div class="job-actions">
+      <a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Apply ↗</a>
+      <button class="ghost" data-letter="${i}" type="button">Cover letter</button>
+    </div>
+    <div class="src">via ${esc(r.source)}</div>
+  </article>`;
+}
+$("cards").addEventListener("click", (e) => {
+  const i = e.target.dataset.letter; if (i === undefined) return;
+  openDrawer(visibleJobs()[+i]);
+});
+
+// ------------------------------------------------------------ cover letter drawer
+function openDrawer(r) {
+  state.current = r;
+  $("dCompany").textContent = r.company || "";
+  $("dTitle").textContent = r.title;
+  $("dBreak").innerHTML = [[r.score, "match score"], [r.skillPct + "%", "skills covered"], [Math.round(r.levelFit * 100) + "%", "level fit"]]
+    .map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("") +
+    `<div style="grid-column:1/-1"><span>${r.matched.length ? "You have: " + r.matched.map(esc).join(", ") : ""}${r.missing.length ? "<br>Missing: " + r.missing.map(esc).join(", ") : ""}</span></div>`;
+  $("dLetter").value = coverLetter(currentProfile(), r);
+  $("dApply").href = r.url || "#";
+  $("dApply").classList.toggle("hidden", !r.url);
+  $("drawer").classList.remove("hidden"); $("drawerBg").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeDrawer() { $("drawer").classList.add("hidden"); $("drawerBg").classList.add("hidden"); document.body.style.overflow = ""; }
+$("dClose").addEventListener("click", closeDrawer);
+$("drawerBg").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => e.key === "Escape" && closeDrawer());
+const fileName = () => "Cover_Letter_" + (state.current?.company || "company").replace(/[^\w]+/g, "_").slice(0, 30);
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+$("dCopy").addEventListener("click", async () => { await navigator.clipboard.writeText($("dLetter").value); toast("Cover letter copied"); });
+$("dTxt").addEventListener("click", () => download(new Blob([$("dLetter").value], { type: "text/plain" }), fileName() + ".txt"));
+$("dDoc").addEventListener("click", () => {
+  const body = $("dLetter").value.split("\n\n").map((b) => {
+    const lines = b.split("\n");
+    if (lines.length > 1 && lines.slice(1).every((l) => l.startsWith("- ")))
+      return `<p>${esc(lines[0])}</p><ul>${lines.slice(1).map((l) => `<li>${esc(l.slice(2))}</li>`).join("")}</ul>`;
+    return `<p>${lines.map(esc).join("<br>")}</p>`;
+  }).join("");
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial;font-size:11pt;line-height:1.4}</style></head><body>${body}</body></html>`;
+  download(new Blob(["﻿" + html], { type: "application/msword" }), fileName() + ".doc");
+});
+
+// ------------------------------------------------------------ tabs
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  ["remote", "bd", "saved"].forEach((n) => $("pane-" + n).classList.toggle("hidden", n !== name));
+  if (name === "saved") renderSaved();
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+document.querySelector('a[href="#bd"]').addEventListener("click", (e) => {
+  if (!state.scored.length) return; e.preventDefault(); switchTab("bd"); $("results").scrollIntoView({ behavior: "smooth" });
+});
+
+// ------------------------------------------------------------ Bangladesh circulars
+function renderBD() {
+  $("bdGrid").innerHTML = state.roles.map((role) => {
+    const q = encodeURIComponent(role);
+    return `<div class="bd-card"><h4>${esc(role)}</h4><div class="bd-links">
+      <a href="https://www.linkedin.com/jobs/search/?keywords=${q}&location=Bangladesh&sortBy=DD" target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a href="https://www.google.com/search?q=${q}+job+circular+Bangladesh&ibp=htl;jobs" target="_blank" rel="noopener">Google Jobs ↗</a>
+      <a href="https://skill.jobs/browse-jobs?search=${q}" target="_blank" rel="noopener">skill.jobs ↗</a>
+      <a href="https://bdjobs.com/h/jobs" target="_blank" rel="noopener" title="Type the job title in bdjobs' search box">bdjobs ↗</a>
+    </div></div>`;
+  }).join("") + `<div class="bd-card"><h4>Government jobs</h4><div class="bd-links">
+      <a href="https://alljobs.teletalk.com.bd" target="_blank" rel="noopener" style="grid-column:1/-1">Teletalk alljobs ↗</a></div>
+      <p class="fine">bdjobs opens its job list: type the title in its search box.</p></div>`;
+}
+
+const SAVED_KEY = "savedCirculars";
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); } catch { return []; } };
+const storeSaved = (list) => localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+
+$("cBtn").addEventListener("click", () => {
+  const text = $("cText").value.trim();
+  if (!text) return toast("Paste the circular text first.");
+  const country = $("country").value.trim() || "Bangladesh";
+  const job = { source: "circular", title: $("cTitle").value.trim() || "this role", company: $("cCompany").value.trim(),
+    url: $("cLink").value.trim(), description: text, locations: [], seniority: "", posted: "", salary: "", deadline: findDeadline(text) };
+  // score inside the pool of fetched jobs so the wording similarity has something to compare with
+  const r = scoreJobs(currentProfile(), [job, ...state.scored.slice(0, 150)], country).find((x) => x.source === "circular");
+  const d = deadlineInfo(r.deadline);
+  const list = loadSaved().filter((s) => !(s.title === r.title && s.company === r.company));
+  list.push({ title: r.title, company: r.company, url: r.url, deadline: r.deadline ? r.deadline.toISOString() : null,
+    score: r.score, description: text.slice(0, 8000), savedAt: Date.now() });
+  storeSaved(list); $("countSaved").textContent = list.length;
+  $("cResult").innerHTML = `<div class="result-card">
+    <div class="banner ${d.cls}">${d.cls === "none" ? "No deadline found in the text: check the circular for the last date." : esc(d.text)}</div>
+    ${cardHTML({ ...r, logo: "" }, 0).replace('data-letter="0"', 'data-circ="1"').replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open circular ↗</a>` : "")}
+  </div>`;
+  state.lastCircular = r;
+  toast("Saved to My circulars");
+});
+$("cResult").addEventListener("click", (e) => { if (e.target.dataset.circ) openDrawer(state.lastCircular); });
+
+function renderSaved() {
+  const country = $("country").value.trim() || "Bangladesh";
+  const list = loadSaved().map((s) => ({ ...s, deadline: s.deadline ? new Date(s.deadline) : null }))
+    .sort((a, b) => (a.deadline ? +a.deadline : 9e15) - (b.deadline ? +b.deadline : 9e15));
+  $("countSaved").textContent = list.length;
+  $("exportSaved").classList.toggle("hidden", !list.length);
+  if (!list.length) { $("savedCards").innerHTML = `<div class="empty">Nothing yet. Check a circular in the Bangladesh tab and it will appear here.</div>`; return; }
+  const p = currentProfile();
+  state.savedScored = list.map((s) => scoreJobs(p, [{ source: "circular", locations: [], seniority: "", posted: "", salary: "", ...s }], country)[0]);
+  $("savedCards").innerHTML = state.savedScored.map((r, i) =>
+    cardHTML({ ...r, logo: "" }, i).replace(`data-letter="${i}"`, `data-saved="${i}"`)
+      .replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open ↗</a>` : "")
+      .replace('<div class="src">via circular</div>', `<button class="link-btn" data-del="${i}" type="button">Remove</button>`)).join("");
+}
+$("savedCards").addEventListener("click", (e) => {
+  if (e.target.dataset.saved !== undefined) openDrawer(state.savedScored[+e.target.dataset.saved]);
+  if (e.target.dataset.del !== undefined) {
+    const r = state.savedScored[+e.target.dataset.del];
+    storeSaved(loadSaved().filter((s) => !(s.title === r.title && s.company === r.company))); renderSaved();
+  }
+});
+$("exportSaved").addEventListener("click", () => {
+  const rows = [["Deadline", "Days left", "Score", "Job title", "Company", "Link"],
+    ...state.savedScored.map((r) => [r.deadline ? r.deadline.toISOString().slice(0, 10) : "", daysLeft(r.deadline) ?? "", r.score, r.title, r.company, r.url])];
+  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+  download(new Blob(["﻿" + csv], { type: "text/csv" }), "my_circulars.csv");
+});
+$("countSaved").textContent = loadSaved().length;
+
+// ------------------------------------------------------------ nav shadow
+addEventListener("scroll", () => document.querySelector(".nav").classList.toggle("scrolled", scrollY > 10));

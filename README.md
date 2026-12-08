@@ -51,16 +51,23 @@ python run_agent.py --top 10 --min-score 50
 
 You can schedule it with Windows Task Scheduler for a fresh list every morning.
 
-## Web version (Netlify, no server)
+## Website (Netlify, no server)
 
-`python build_web.py` creates `web/`. That folder is a static page that runs the same Streamlit app in the browser with [stlite](https://github.com/whitphx/stlite) (Pyodide).
+Live: **https://kazi-job-hunt-agent.netlify.app**
 
-Himalayas, the main job source, does not allow requests from browsers, so `web/_redirects` makes Netlify proxy `/proxy/<site>/…` to all four APIs. The code switches to those paths automatically when it runs in the browser (`agent/sources.py`).
+`site/` is a hand-built static site (HTML, CSS, plain JavaScript, no framework). It loads in about two seconds and does everything in the visitor's browser, so the CV never leaves their device.
 
-Deploy with:
+- `site/js/engine.js`: the same CV reading, role suggestion, TF-IDF scoring, level check, deadline reader and cover letter as the Python package, ported to JavaScript.
+- `site/js/sources.js`: the four job APIs with a 6-hour cache in `localStorage`. Himalayas gives each job's closing date, shown as a deadline on the card.
+- `site/js/app.js`: the page: upload (PDF via pdf.js, DOCX via mammoth), job cards, cover letter drawer, Bangladeshi circular search links, paste-a-circular check and a saved list with CSV export.
+- `build_site.py` regenerates `site/js/data.js` from `agent/skills.py` and `agent/roles.py`, so the skill list has one source.
+
+Himalayas does not allow requests from browsers, so `site/_redirects` makes Netlify proxy `/proxy/<site>/...` to all four APIs. `serve_site.py` does the same locally:
 
 ```powershell
-netlify deploy --prod --dir web
+python build_site.py
+python serve_site.py          # http://localhost:8503
+netlify deploy --prod --no-build --dir site
 ```
 
 ## Project layout
@@ -73,7 +80,9 @@ agent/match.py     scoring, level check, location check, skill gaps
 agent/letter.py    cover letter drafting + .docx export
 app.py             Streamlit app
 run_agent.py       command-line daily report
-build_web.py       builds the static browser version into web/
+site/              the website (HTML/CSS/JS)
+build_site.py      exports skills + roles to site/js/data.js
+serve_site.py      local server for site/ with the API proxy
 agent/roles.py     suggests job titles from the CV
 agent/deadline.py  reads the deadline from a circular (English + Bangla)
 ```
