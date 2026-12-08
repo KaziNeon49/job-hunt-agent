@@ -49,7 +49,7 @@ You can schedule it with Windows Task Scheduler for a fresh list every morning.
 
 `python build_web.py` creates `web/`. That folder is a static page that runs the same Streamlit app in the browser with [stlite](https://github.com/whitphx/stlite) (Pyodide).
 
-Two of the job APIs don't allow browser requests, so `web/_redirects` makes Netlify proxy `/proxy/<site>/…` to them. The code switches to those paths automatically when it runs in the browser (`agent/sources.py`).
+Himalayas, the main job source, does not allow requests from browsers, so `web/_redirects` makes Netlify proxy `/proxy/<site>/…` to all four APIs. The code switches to those paths automatically when it runs in the browser (`agent/sources.py`).
 
 Deploy with:
 
