@@ -174,6 +174,10 @@ function renderResults() {
   $("moreBtn").classList.toggle("hidden", v.length <= state.shown);
 }
 
+// bdjobs search isn't in its URL, so search its circular pages via Google (last 30 days).
+const bdjobsLink = (q) => `https://www.google.com/search?q=${encodeURIComponent(`site:bdjobs.com "${q}"`)}&tbs=qdr:m`;
+const linkedinLink = (q, loc = "") => `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(q)}${loc ? "&location=" + encodeURIComponent(loc) : ""}&sortBy=DD`;
+
 function cardHTML(r, i) {
   const d = r.deadline ? deadlineInfo(r.deadline) : null;
   const logo = r.logo ? `<img src="${esc(r.logo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
@@ -197,7 +201,10 @@ function cardHTML(r, i) {
       <a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Apply ↗</a>
       <button class="ghost" data-letter="${i}" type="button">Cover letter</button>
     </div>
-    <div class="src">via ${esc(r.source)}</div>
+    <div class="src"><span>via ${esc(r.source)}</span>
+      <span class="also">Also on
+        <a href="${linkedinLink(r.title + (r.company ? " " + r.company : ""))}" target="_blank" rel="noopener" title="This job on LinkedIn">LinkedIn</a> ·
+        <a href="${bdjobsLink(r.title)}" target="_blank" rel="noopener" title="Similar circulars on bdjobs">bdjobs</a></span></div>
   </article>`;
 }
 $("cards").addEventListener("click", (e) => {
@@ -252,16 +259,17 @@ document.querySelector('a[href="#bd"]').addEventListener("click", (e) => {
 // ------------------------------------------------------------ Bangladesh circulars
 function renderBD() {
   $("bdGrid").innerHTML = state.roles.map((role) => {
-    const q = encodeURIComponent(role);
     return `<div class="bd-card"><h4>${esc(role)}</h4><div class="bd-links">
-      <a href="https://www.linkedin.com/jobs/search/?keywords=${q}&location=Bangladesh&sortBy=DD" target="_blank" rel="noopener">LinkedIn ↗</a>
-      <a href="https://www.google.com/search?q=${q}+job+circular+Bangladesh&ibp=htl;jobs" target="_blank" rel="noopener">Google Jobs ↗</a>
-      <a href="https://skill.jobs/browse-jobs?search=${q}" target="_blank" rel="noopener">skill.jobs ↗</a>
-      <a href="https://bdjobs.com/h/jobs" target="_blank" rel="noopener" title="Type the job title in bdjobs' search box">bdjobs ↗</a>
+      <a class="main" href="${bdjobsLink(role)}" target="_blank" rel="noopener" title="bdjobs circulars for this job, last 30 days">bdjobs ↗</a>
+      <a class="main" href="${linkedinLink(role, "Bangladesh")}" target="_blank" rel="noopener" title="LinkedIn jobs in Bangladesh, newest first">LinkedIn ↗</a>
+      <a href="https://www.google.com/search?q=${encodeURIComponent(role)}+job+circular+Bangladesh&ibp=htl;jobs" target="_blank" rel="noopener">Google Jobs ↗</a>
+      <a href="https://skill.jobs/browse-jobs?search=${encodeURIComponent(role)}" target="_blank" rel="noopener">skill.jobs ↗</a>
     </div></div>`;
-  }).join("") + `<div class="bd-card"><h4>Government jobs</h4><div class="bd-links">
-      <a href="https://alljobs.teletalk.com.bd" target="_blank" rel="noopener" style="grid-column:1/-1">Teletalk alljobs ↗</a></div>
-      <p class="fine">bdjobs opens its job list: type the title in its search box.</p></div>`;
+  }).join("") + `<div class="bd-card"><h4>Browse everything</h4><div class="bd-links">
+      <a href="https://bdjobs.com/h/jobs" target="_blank" rel="noopener">All bdjobs ↗</a>
+      <a href="https://www.linkedin.com/jobs/search/?location=Bangladesh&f_TPR=r604800" target="_blank" rel="noopener">LinkedIn · this week ↗</a>
+      <a href="https://alljobs.teletalk.com.bd" target="_blank" rel="noopener" style="grid-column:1/-1">Government jobs (Teletalk) ↗</a></div>
+      <p class="fine">bdjobs has no search link of its own, so "bdjobs" opens a search of bdjobs circulars from the last 30 days.</p></div>`;
 }
 
 const SAVED_KEY = "savedCirculars";
@@ -302,7 +310,7 @@ function renderSaved() {
   $("savedCards").innerHTML = state.savedScored.map((r, i) =>
     cardHTML({ ...r, logo: "" }, i).replace(`data-letter="${i}"`, `data-saved="${i}"`)
       .replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open ↗</a>` : "")
-      .replace('<div class="src">via circular</div>', `<button class="link-btn" data-del="${i}" type="button">Remove</button>`)).join("");
+      .replace("<span>via circular</span>", `<button class="link-btn" data-del="${i}" type="button">Remove</button>`)).join("");
 }
 $("savedCards").addEventListener("click", (e) => {
   if (e.target.dataset.saved !== undefined) openDrawer(state.savedScored[+e.target.dataset.saved]);
