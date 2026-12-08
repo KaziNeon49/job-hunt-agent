@@ -1,4 +1,4 @@
-"""Job Hunt Agent: reads your CV, finds remote Data/AI jobs you can apply to,
+"""Job Hunt Agent: reads your CV, finds remote jobs (any field) you can apply to,
 scores the fit, and drafts a cover letter. Free: no paid AI API.
 
 Run:  streamlit run app.py
@@ -15,9 +15,9 @@ from agent import cv, letter, match, sources
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="Job Hunt Agent", page_icon="🎯", layout="wide")
 
-ROLE_OPTIONS = ["data analyst", "business analyst", "data scientist", "machine learning",
-                "business intelligence", "reporting analyst", "junior data", "nlp",
-                "ai trainer", "data engineer", "product analyst", "marketing analyst"]
+DEFAULT_ROLES = "data analyst, business analyst, data scientist, machine learning, business intelligence, junior data"
+EXAMPLES = ("graphic designer, video editor, digital marketing, accountant, customer support, "
+            "software engineer, content writer, virtual assistant, teacher, project manager")
 
 
 @st.cache_data(show_spinner=False)
@@ -55,7 +55,9 @@ with st.sidebar:
                          height=110)
 
     st.header("2 · What to look for")
-    roles = st.multiselect("Job titles", ROLE_OPTIONS, default=ROLE_OPTIONS[:8])
+    roles_text = st.text_area("Job titles to search (any field, comma separated)", DEFAULT_ROLES, height=90)
+    st.caption("Any field works, e.g. " + EXAMPLES)
+    roles = [r.strip().lower() for r in roles_text.replace("\n", ",").split(",") if r.strip()][:10]
     country = st.text_input("I live in (for 'can I apply?' check)", "Bangladesh")
     only_ok = st.checkbox("Only jobs open to my country", True)
     hide_senior = st.checkbox("Hide senior / 5+ years jobs", True)
@@ -63,7 +65,7 @@ with st.sidebar:
     refresh = st.button("🔄 Fetch fresh jobs now")
 
 st.title("🎯 Job Hunt Agent")
-st.caption("Reads your CV → finds remote Data/AI jobs you are allowed to apply for → scores the fit → "
+st.caption("Reads your CV → finds remote jobs (any field) you are allowed to apply for → scores the fit → "
            "drafts a cover letter from your own CV. Free: no paid AI.")
 st.caption("🔒 Your CV is read only while this page is open. It is not saved or sent anywhere.")
 
@@ -126,7 +128,7 @@ def show_job(r, key):
 # ---------------- tab: find jobs ----------------
 with tab_find:
     if not roles:
-        st.info("Pick at least one job title in the left panel.")
+        st.info("Type at least one job title in the left panel.")
     else:
         with st.spinner("Fetching jobs from Himalayas, Jobicy, Remote OK and Remotive…"):
             jobs, ts = get_jobs(tuple(sorted(roles)), country, st.session_state.force)
@@ -135,7 +137,7 @@ with tab_find:
                 and not (hide_senior and r["level_fit"] <= 0.25) and r["score"] >= min_score]
 
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Data/AI jobs scanned", len(scored))
+        k1.metric("Matching jobs found", len(scored))
         k2.metric(f"Open to {country}", sum(r["eligible"] for r in scored))
         k3.metric("Shown after filters", len(view))
         k4.metric("Strong matches (≥ 65)", sum(r["score"] >= 65 for r in view))

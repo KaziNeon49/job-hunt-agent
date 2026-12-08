@@ -37,8 +37,31 @@ CACHE_HOURS = 6
 DEFAULT_QUERIES = ["data analyst", "business analyst", "data scientist", "machine learning",
                    "business intelligence", "reporting analyst", "junior data", "nlp"]
 
-DATA_WORDS = re.compile(r"\b(data|analyst|analytics|insights?|bi\b|business intelligence|machine learning|ml\b|"
-                        r"nlp|ai\b|scientist|reporting|statistic)", re.I)
+# Words that don't say what the job is, so they can't make a title "match" on their own.
+FILLER = {"junior", "senior", "remote", "and", "the", "for", "with", "entry", "level", "lead", "head",
+          "specialist", "associate", "assistant", "officer", "executive", "intern", "trainee", "jr", "sr"}
+# A few common short forms, so "machine learning" also keeps "ML Engineer".
+SYNONYMS = {"machine learning": ["ml", "ai"], "artificial intelligence": ["ai"],
+            "business intelligence": ["bi"], "nlp": ["nlp", "language"], "developer": ["engineer", "programmer"],
+            "software engineer": ["developer"], "designer": ["design"], "marketing": ["marketer", "seo", "growth"],
+            "video editor": ["video", "editor"], "customer support": ["customer", "support", "service"],
+            "accountant": ["accounting", "bookkeeper", "finance"], "writer": ["writing", "copywriter", "content"]}
+
+
+def title_filter(queries):
+    """Regex that a job title must match: any meaningful word of any search title."""
+    words = set()
+    for q in queries:
+        q = q.lower().strip()
+        words |= {w for w in re.findall(r"[a-z+#]+", q) if len(w) > 1 and w not in FILLER}
+        for key, extra in SYNONYMS.items():
+            if key in q:
+                words |= set(extra)
+    if not words:
+        return re.compile(r".")
+    # short words (ml, ai, bi, seo) must be whole words; longer ones may be a word start ("design" -> "designer")
+    parts = [re.escape(w) + (r"\b" if len(w) <= 3 else "") for w in sorted(words, key=len, reverse=True)]
+    return re.compile(r"\b(?:" + "|".join(parts) + r")", re.I)
 
 
 def clean_html(s: str) -> str:
@@ -81,7 +104,7 @@ def himalayas(queries, pages=2, country=None):
 
 def jobicy():
     r = _get("https://jobicy.com/api/v2/remote-jobs",
-                     params={"count": 50, "industry": "data-science"}, headers=UA, timeout=30)
+                     params={"count": 50}, headers=UA, timeout=30)
     r.raise_for_status()
     out = []
     for j in r.json().get("jobs", []):
@@ -138,10 +161,11 @@ def fetch_all(queries=None, force=False, log=print, country="Bangladesh"):
             errors.append(f"{name}: {e}")
             log(f"{name}: failed ({e})")
 
-    # keep data/analytics-type roles only, and drop duplicates (same title + company)
+    # keep jobs whose title fits what was searched, and drop duplicates (same title + company)
+    want = title_filter(queries)
     seen, kept = set(), []
     for j in jobs:
-        if not j["url"] or not DATA_WORDS.search(j["title"]):
+        if not j["url"] or not want.search(j["title"]):
             continue
         k = (j["title"].lower(), j["company"].lower())
         if k in seen:

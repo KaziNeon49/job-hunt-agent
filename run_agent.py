@@ -22,6 +22,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cv", help="CV file (PDF/DOCX/TXT). Default: my_cv.* in this folder")
     ap.add_argument("--country", default="Bangladesh")
+    ap.add_argument("--roles", help='comma-separated job titles, e.g. "graphic designer, video editor"')
     ap.add_argument("--top", type=int, default=10)
     ap.add_argument("--min-score", type=int, default=50)
     ap.add_argument("--include-senior", action="store_true")
@@ -34,7 +35,8 @@ def main():
     profile = cv.parse(cv.read_text(cv_path.read_bytes(), cv_path.name))
     print(f"CV: {profile.name} · {len(profile.skills)} skills found")
 
-    jobs, _ = sources.fetch_all(force=a.fresh, country=a.country)
+    jobs, _ = sources.fetch_all([r.strip() for r in a.roles.split(",") if r.strip()] if a.roles else None,
+                                force=a.fresh, country=a.country)
     scored = [r for r in match.score_jobs(profile, jobs, a.country)
               if r["eligible"] and r["score"] >= a.min_score and (a.include_senior or r["level_fit"] > 0.25)]
 
@@ -45,7 +47,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     top = scored[:a.top]
     lines = [f"# Job matches for {profile.name} – {date.today()}", "",
-             f"{len(jobs)} data/AI jobs scanned · {len(scored)} open to {a.country} and scoring ≥ {a.min_score}", ""]
+             f"{len(jobs)} matching jobs scanned · {len(scored)} open to {a.country} and scoring ≥ {a.min_score}", ""]
     gaps = match.skill_gaps(scored)
     if gaps:
         lines += ["**Learn next:** " + ", ".join(f"{s} ({n})" for s, n in gaps[:6]), ""]

@@ -1,6 +1,6 @@
 # 🎯 Job Hunt Agent
 
-An agent that reads your CV, finds **remote Data / AI jobs you are actually allowed to apply for**, scores how well you fit each one, tells you which skills you are missing, and drafts a cover letter, **using only facts from your own CV**.
+An agent that reads your CV, finds **remote jobs in any field (data, design, marketing, software, support, accounting…) that you are actually allowed to apply for**, scores how well you fit each one, tells you which skills you are missing, and drafts a cover letter, **using only facts from your own CV**.
 
 It is **free**: no paid AI API and no account.
 
@@ -11,13 +11,13 @@ It is **free**: no paid AI API and no account.
 
 1. **Reads your CV** (PDF, DOCX or TXT): skills, skills marked "(learning)", project/experience sentences, links.
 2. **Finds jobs** from four free public job APIs: [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), [Remotive](https://remotive.com).
-   - Keeps data/analytics/AI roles only and removes duplicates.
+   - You type any job titles; it keeps jobs whose title fits them and removes duplicates.
    - **Checks location rules**: a job limited to "USA only" is hidden if you live in Bangladesh.
 3. **Scores each job, 0–100**:
 
    | Part | Weight | How |
    |---|---|---|
-   | Skills covered | 40% | skills the job names that your CV also names (≈45 skills with aliases, e.g. *PostgreSQL → SQL*). Soft skills count half, "learning" skills count half, and jobs that name only 1–2 skills can't reach a high score |
+   | Skills covered | 40% | skills the job names that your CV also names (≈75 skills across data, design, marketing, software, finance and support, with aliases, e.g. *PostgreSQL → SQL*). Soft skills count half, "learning" skills count half, and jobs that name only 1–2 skills can't reach a high score |
    | Wording similarity | 35% | TF-IDF cosine between your CV and the job post |
    | Level fit | 25% | entry/junior roles score high; senior roles and "5+ years" posts score low |
 
