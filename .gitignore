@@ -1,0 +1,6 @@
+data/
+my_cv.*
+reports/
+__pycache__/
+*.pyc
+.venv/

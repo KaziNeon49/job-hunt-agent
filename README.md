@@ -1,0 +1,69 @@
+# 🎯 Job Hunt Agent
+
+An agent that reads your CV, finds **remote Data / AI jobs you are actually allowed to apply for**, scores how well you fit each one, tells you which skills you are missing, and drafts a cover letter, **using only facts from your own CV**.
+
+It is **free**: no paid AI API, no account, and it runs on your own computer.
+
+## What it does
+
+1. **Reads your CV** (PDF, DOCX or TXT): skills, skills marked "(learning)", project/experience sentences, links.
+2. **Finds jobs** from four free public job APIs: [Himalayas](https://himalayas.app), [Jobicy](https://jobicy.com), [Remote OK](https://remoteok.com), [Remotive](https://remotive.com).
+   - Keeps data/analytics/AI roles only and removes duplicates.
+   - **Checks location rules**: a job limited to "USA only" is hidden if you live in Bangladesh.
+3. **Scores each job, 0–100**:
+
+   | Part | Weight | How |
+   |---|---|---|
+   | Skills covered | 40% | skills the job names that your CV also names (≈45 skills with aliases, e.g. *PostgreSQL → SQL*). Soft skills count half, "learning" skills count half, and jobs that name only 1–2 skills can't reach a high score |
+   | Wording similarity | 35% | TF-IDF cosine between your CV and the job post |
+   | Level fit | 25% | entry/junior roles score high; senior roles and "5+ years" posts score low |
+
+4. **Learn next**: the skills your best-fit jobs ask for most that your CV lacks.
+5. **Drafts a cover letter** (editable, download as .docx/.txt):
+   - picks the 3 CV sentences closest to the job post;
+   - names the skills the job asks for that you have;
+   - states missing skills honestly instead of claiming them.
+6. **Paste any job** (bdjobs, LinkedIn, a company site) to check your fit and get a letter.
+
+## Run it
+
+```powershell
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+Put your CV in this folder as `my_cv.docx` or `my_cv.pdf` (it is git-ignored), or upload it in the app.
+
+**Daily report without the app**: writes `reports/<date>/jobs.md`, `jobs.csv` and one cover letter per top job, and marks jobs that are new since the last run:
+
+```powershell
+python run_agent.py --top 10 --min-score 50
+```
+
+You can schedule it with Windows Task Scheduler for a fresh list every morning.
+
+## Project layout
+
+```
+agent/skills.py    skill dictionary + finder
+agent/cv.py        CV reader/parser
+agent/sources.py   job APIs, 6-hour disk cache
+agent/match.py     scoring, level check, location check, skill gaps
+agent/letter.py    cover letter drafting + .docx export
+app.py             Streamlit app
+run_agent.py       command-line daily report
+```
+
+## Being a good API citizen
+
+The job APIs are free, and they ask users to credit them and not over-fetch. So this agent:
+- caches results for 6 hours;
+- shows the source of every job;
+- sends you to the original job page to apply.
+
+Job data belongs to those sites and the employers.
+
+## Limits
+
+- Matching is keyword + TF-IDF based, not a language model, so read every letter and edit it before you send it.
+- Free APIs mostly list **remote** jobs. For local Bangladeshi jobs, use the *Paste a job* tab.
