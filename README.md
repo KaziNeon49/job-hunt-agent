@@ -27,7 +27,12 @@ It is **free**: no paid AI API and no account.
    - picks the 3 CV sentences closest to the job post;
    - names the skills the job asks for that you have;
    - states missing skills honestly instead of claiming them.
-6. **Paste any job** (bdjobs, LinkedIn, a company site) to check your fit and get a letter.
+6. **Bangladesh circulars**: for every job title that fits your CV, one-click searches on LinkedIn (Bangladesh), Google Jobs, skill.jobs and bdjobs.
+   - These sites don't allow other apps to copy their circulars, so the agent links to them instead of scraping.
+7. **Check a circular + deadline**: paste any circular (bdjobs, LinkedIn, Facebook, a newspaper).
+   - You get the match score and a cover letter.
+   - The **deadline is read from the text** (English or Bangla, e.g. "আবেদনের শেষ তারিখ: ০৬ জানুয়ারি ২০২৭"), with a days-left countdown.
+   - Checked circulars are listed by nearest deadline and can be downloaded as CSV.
 
 ## Run it
 
@@ -70,6 +75,7 @@ app.py             Streamlit app
 run_agent.py       command-line daily report
 build_web.py       builds the static browser version into web/
 agent/roles.py     suggests job titles from the CV
+agent/deadline.py  reads the deadline from a circular (English + Bangla)
 ```
 
 ## Being a good API citizen
@@ -84,4 +90,4 @@ Job data belongs to those sites and the employers.
 ## Limits
 
 - Matching is keyword + TF-IDF based, not a language model, so read every letter and edit it before you send it.
-- Free APIs mostly list **remote** jobs. For local Bangladeshi jobs, use the *Paste a job* tab.
+- Free APIs mostly list **remote** jobs. For local Bangladeshi jobs, use the *Bangladesh circulars* links and the *Check a circular* tab.

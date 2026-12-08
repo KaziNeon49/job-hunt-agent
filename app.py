@@ -4,6 +4,7 @@ scores the fit, and drafts a cover letter. Free: no paid AI API.
 Run:  streamlit run app.py
 """
 import time
+from urllib.parse import quote_plus
 from datetime import date
 from pathlib import Path
 
@@ -11,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 from agent import cv, letter, match, sources
+from agent import deadline
 from agent import roles as roles_mod
 
 ROOT = Path(__file__).resolve().parent
@@ -79,14 +81,22 @@ with st.sidebar:
     refresh = st.button("🔄 Fetch fresh jobs now")
 
 st.success("🤖 From your CV, you suit these jobs: **" + ", ".join(roles or suggested) + "**. "
-           "Searching all of them now. (Change the list in the left panel, or tap **>>** on a phone.)")
+           "(Change the list in the left panel, or tap **>>** on a phone.)")
+
+cv_key = hash((cv_name, len(cv_bytes), extra, tuple(roles), country))
+if st.button("🔍 Check jobs for my CV", type="primary", use_container_width=True):
+    st.session_state.checked = cv_key
+if st.session_state.get("checked") != cv_key:
+    st.info("Press **Check jobs for my CV** to see every remote job and Bangladeshi circular that matches you.")
+    st.stop()
 
 if "force" not in st.session_state:
     st.session_state.force = 0
 if refresh:
     st.session_state.force = int(time.time())
 
-tab_find, tab_paste, tab_cv = st.tabs(["🔎 Find jobs for me", "📋 Paste a job (bdjobs, LinkedIn…)", "📄 What I read in your CV"])
+tab_find, tab_bd, tab_paste, tab_cv = st.tabs(["🌍 Remote jobs", "🇧🇩 Bangladesh circulars",
+                                               "📋 Check a circular + deadline", "📄 What I read in your CV"])
 
 # ---------------- tab: CV ----------------
 with tab_cv:
@@ -123,7 +133,7 @@ def show_job(r, key):
                        mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
     d2.download_button("⬇️ Text (.txt)", text.encode("utf-8"), f"{fn}.txt", key=f"txt_{key}")
     if r.get("url"):
-        d3.link_button(f"Open & apply on {r['source']} ↗", r["url"])
+        d3.link_button("Open the circular ↗" if r["source"] == "pasted" else f"Open & apply on {r['source']} ↗", r["url"])
     with st.expander("Full job description"):
         st.text(r["description"][:8000])
 
@@ -176,19 +186,62 @@ with tab_find:
                                 format_func=lambda i: labels[i])
             show_job(view[pick], f"find_{pick}")
 
-# ---------------- tab: paste a job ----------------
+# ---------------- tab: Bangladesh circulars ----------------
+with tab_bd:
+    st.markdown("Bangladeshi job sites (bdjobs, LinkedIn, skill.jobs) don't allow other apps to copy their "
+                "circulars, so instead here are **ready-made searches for the jobs that match your CV**. "
+                "Open one, pick a circular, then paste it in **Check a circular + deadline** to get your match "
+                "score, the deadline countdown and a cover letter.")
+    for role in roles:
+        q = quote_plus(role)
+        st.markdown(
+            f"**{role.upper() if len(role) <= 3 else role.title()}** &nbsp; "
+            f"[LinkedIn ↗](https://www.linkedin.com/jobs/search/?keywords={q}&location=Bangladesh&sortBy=DD) · "
+            f"[Google Jobs ↗](https://www.google.com/search?q={q}+job+circular+Bangladesh&ibp=htl;jobs) · "
+            f"[skill.jobs ↗](https://skill.jobs/browse-jobs?search={q}) · "
+            f"[bdjobs ↗](https://bdjobs.com/h/jobs)")
+    st.caption("bdjobs opens its job list: type the job title in its search box. "
+               "Government jobs: [alljobs.teletalk.com.bd](https://alljobs.teletalk.com.bd).")
+
+# ---------------- tab: paste a circular ----------------
 with tab_paste:
-    st.write("Found a job somewhere else (bdjobs, LinkedIn, a company site)? Paste it here.")
+    st.write("Paste any circular (bdjobs, LinkedIn, Facebook, a company site, a newspaper) to check your fit, "
+             "see the deadline, and get a cover letter. Checked circulars are kept in **My circulars** below.")
     c1, c2 = st.columns(2)
     t = c1.text_input("Job title", placeholder="Junior Data Analyst")
     comp = c2.text_input("Company", placeholder="ABC Ltd.")
-    desc = st.text_area("Job description", height=220, placeholder="Paste the full job post…")
+    link = st.text_input("Link to the circular (optional)", placeholder="https://…")
+    desc = st.text_area("Full circular text (include the deadline line)", height=220,
+                        placeholder="Paste the full job post…")
     if st.button("Check my fit", type="primary") and desc.strip():
-        st.session_state.pasted = {"source": "pasted", "title": t or "this role", "company": comp, "url": "",
-                                   "description": desc, "locations": [], "seniority": "", "date": "", "salary": ""}
+        st.session_state.pasted = {"source": "pasted", "title": t or "this role", "company": comp,
+                                   "url": link.strip(), "description": desc, "locations": [], "seniority": "",
+                                   "date": "", "salary": "", "deadline": deadline.find_deadline(desc)}
     if st.session_state.get("pasted"):
+        p = st.session_state.pasted
         # score against the fetched jobs too, so wording similarity has something to compare with
-        pool = [st.session_state.pasted] + (get_jobs(tuple(sorted(roles)), country, st.session_state.force)[0]
-                                            if roles else [])
+        pool = [p] + (get_jobs(tuple(sorted(roles)), country, st.session_state.force)[0] if roles else [])
         r = next(x for x in match.score_jobs(profile, pool, country) if x["source"] == "pasted")
+        d = p.get("deadline")
+        n = deadline.days_left(d)
+        msg = deadline.label(d)
+        (st.error if n is not None and n < 0 else st.warning if n is not None and n <= 3
+         else st.info)(msg + ("" if d else ". Check the circular for the last date."))
+        saved = st.session_state.setdefault("saved", {})
+        saved[(r["title"], r["company"])] = {"Deadline": d, "Days left": n, "Score": r["score"],
+                                            "Job title": r["title"], "Company": r["company"], "Link": r["url"]}
         show_job(r, "paste")
+
+    if st.session_state.get("saved"):
+        st.divider()
+        st.subheader("🗂️ My circulars (this visit)")
+        rows = sorted(st.session_state.saved.values(),
+                      key=lambda x: (x["Days left"] is None, x["Days left"] if x["Days left"] is not None else 0))
+        sdf = pd.DataFrame(rows)
+        st.dataframe(sdf, hide_index=True, use_container_width=True,
+                     column_config={"Link": st.column_config.LinkColumn("Link", display_text="open ↗"),
+                                    "Score": st.column_config.ProgressColumn("Score", min_value=0, max_value=100,
+                                                                             format="%d")})
+        st.download_button("⬇️ Download my circulars (CSV)", sdf.to_csv(index=False).encode("utf-8-sig"),
+                           f"my_circulars_{date.today()}.csv")
+        st.caption("Not saved anywhere: download the CSV to keep this list.")
