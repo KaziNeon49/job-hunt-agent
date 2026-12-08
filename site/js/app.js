@@ -193,6 +193,7 @@ function cardHTML(r, i) {
       ${r.salary ? `<span class="pill">${esc(r.salary)}</span>` : ""}
       ${r.posted ? `<span class="pill">Posted ${esc(r.posted)}</span>` : ""}
     </div>
+    ${r.description ? `<p class="desc" title="Click to read more">${esc(snippet(r.description))}</p>` : ""}
     <div class="chips">
       ${r.matched.slice(0, 4).map((s) => `<span class="chip have">✓ ${esc(s)}</span>`).join("")}
       ${r.missing.slice(0, 3).map((s) => `<span class="chip miss">✗ ${esc(s)}</span>`).join("")}
@@ -200,6 +201,7 @@ function cardHTML(r, i) {
     <div class="job-actions">
       <a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Apply ↗</a>
       <button class="ghost" data-letter="${i}" type="button">Cover letter</button>
+      ${r.deadline && daysLeft(r.deadline) >= 0 ? `<button class="ghost bell" data-remind="${i}" type="button" title="Remind me before the deadline" aria-label="Remind me before the deadline">${BELL}</button>` : ""}
     </div>
     <div class="src"><span>via ${esc(r.source)}</span>
       <span class="also">Also on
@@ -207,13 +209,21 @@ function cardHTML(r, i) {
         <a href="${bdjobsLink(r.title)}" target="_blank" rel="noopener" title="Similar circulars on bdjobs">bdjobs</a></span></div>
   </article>`;
 }
-$("cards").addEventListener("click", (e) => {
-  const i = e.target.dataset.letter; if (i === undefined) return;
-  openDrawer(visibleJobs()[+i]);
-});
+const BELL = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+const snippet = (s, n = 700) => { const t = String(s).replace(/([a-z0-9)][:.!?])(?=[A-Z])/g, "$1 ").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).replace(/\s\S*$/, "") + "…" : t; };
+// shared clicks on any card list: read more, cover letter, reminder
+function cardClicks(list) {
+  return (e) => {
+    const desc = e.target.closest(".desc"); if (desc) return desc.classList.toggle("open");
+    const l = e.target.closest("[data-letter]"); if (l) return openDrawer(list()[+l.dataset.letter]);
+    const b = e.target.closest("[data-remind]"); if (b) return openRemind(list()[+b.dataset.remind]);
+  };
+}
+$("cards").addEventListener("click", cardClicks(visibleJobs));
 
 // ------------------------------------------------------------ cover letter drawer
 function openDrawer(r) {
+  if (!currentProfile()) { $("top").scrollIntoView({ behavior: "smooth" }); return toast("Upload your CV first: the letter is written from it."); }
   state.current = r;
   $("dCompany").textContent = r.company || "";
   $("dTitle").textContent = r.title;
@@ -285,47 +295,152 @@ $("cBtn").addEventListener("click", () => {
   // score inside the pool of fetched jobs so the wording similarity has something to compare with
   const r = scoreJobs(currentProfile(), [job, ...state.scored.slice(0, 150)], country).find((x) => x.source === "circular");
   const d = deadlineInfo(r.deadline);
-  const list = loadSaved().filter((s) => !(s.title === r.title && s.company === r.company));
-  list.push({ title: r.title, company: r.company, url: r.url, deadline: r.deadline ? r.deadline.toISOString() : null,
-    score: r.score, description: text.slice(0, 8000), savedAt: Date.now() });
-  storeSaved(list); $("countSaved").textContent = list.length;
+  saveJob(r);
   $("cResult").innerHTML = `<div class="result-card">
     <div class="banner ${d.cls}">${d.cls === "none" ? "No deadline found in the text: check the circular for the last date." : esc(d.text)}</div>
-    ${cardHTML({ ...r, logo: "" }, 0).replace('data-letter="0"', 'data-circ="1"').replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open circular ↗</a>` : "")}
+    ${cardHTML({ ...r, logo: "" }, 0).replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open circular ↗</a>` : "")}
   </div>`;
   state.lastCircular = r;
-  toast("Saved to My circulars");
+  toast(r.deadline ? "Saved to My list · tap the bell for a reminder" : "Saved to My list");
 });
-$("cResult").addEventListener("click", (e) => { if (e.target.dataset.circ) openDrawer(state.lastCircular); });
+$("cResult").addEventListener("click", cardClicks(() => [state.lastCircular]));
+
+const sameJob = (a, b) => a.title === b.title && (a.company || "") === (b.company || "");
+function saveJob(r) {
+  const list = loadSaved().filter((s) => !sameJob(s, r));
+  list.push({ title: r.title, company: r.company || "", url: r.url || "", source: r.source || "circular",
+    deadline: r.deadline ? new Date(r.deadline).toISOString() : null, score: r.score,
+    description: String(r.description || "").slice(0, 8000), savedAt: Date.now() });
+  storeSaved(list); $("countSaved").textContent = list.length;
+  checkDue();
+}
 
 function renderSaved() {
   const country = $("country").value.trim() || "Bangladesh";
   const list = loadSaved().map((s) => ({ ...s, deadline: s.deadline ? new Date(s.deadline) : null }))
     .sort((a, b) => (a.deadline ? +a.deadline : 9e15) - (b.deadline ? +b.deadline : 9e15));
   $("countSaved").textContent = list.length;
-  $("exportSaved").classList.toggle("hidden", !list.length);
-  if (!list.length) { $("savedCards").innerHTML = `<div class="empty">Nothing yet. Check a circular in the Bangladesh tab and it will appear here.</div>`; return; }
-  const p = currentProfile();
+  $("savedActions").classList.toggle("hidden", !list.length);
+  updateNotifyBtn();
+  if (!list.length) { $("savedCards").innerHTML = `<div class="empty">Nothing yet. Tap the bell on a job, or check a circular in the Bangladesh tab, and it will appear here.</div>`; return; }
+  const p = currentProfile() || parseCV("");
   state.savedScored = list.map((s) => scoreJobs(p, [{ source: "circular", locations: [], seniority: "", posted: "", salary: "", ...s }], country)[0]);
   $("savedCards").innerHTML = state.savedScored.map((r, i) =>
-    cardHTML({ ...r, logo: "" }, i).replace(`data-letter="${i}"`, `data-saved="${i}"`)
+    cardHTML({ ...r, logo: "" }, i)
       .replace(/<a class="primary"[^>]*>Apply ↗<\/a>/, r.url ? `<a class="primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open ↗</a>` : "")
-      .replace("<span>via circular</span>", `<button class="link-btn" data-del="${i}" type="button">Remove</button>`)).join("");
+      .replace(/<span>via [^<]*<\/span>/, `<button class="link-btn" data-del="${i}" type="button">Remove</button>`)).join("");
 }
+const savedClicks = cardClicks(() => state.savedScored);
 $("savedCards").addEventListener("click", (e) => {
-  if (e.target.dataset.saved !== undefined) openDrawer(state.savedScored[+e.target.dataset.saved]);
   if (e.target.dataset.del !== undefined) {
     const r = state.savedScored[+e.target.dataset.del];
-    storeSaved(loadSaved().filter((s) => !(s.title === r.title && s.company === r.company))); renderSaved();
+    storeSaved(loadSaved().filter((s) => !sameJob(s, r))); renderSaved(); checkDue();
+    return;
   }
+  savedClicks(e);
 });
 $("exportSaved").addEventListener("click", () => {
   const rows = [["Deadline", "Days left", "Score", "Job title", "Company", "Link"],
     ...state.savedScored.map((r) => [r.deadline ? r.deadline.toISOString().slice(0, 10) : "", daysLeft(r.deadline) ?? "", r.score, r.title, r.company, r.url])];
   const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  download(new Blob(["﻿" + csv], { type: "text/csv" }), "my_circulars.csv");
+  download(new Blob(["﻿" + csv], { type: "text/csv" }), "my_job_list.csv");
 });
 $("countSaved").textContent = loadSaved().length;
+
+// ------------------------------------------------------------ deadline reminders
+// Calendar files work when the site is closed; browser notifications only when it is open.
+const ymd = (d, add = 0) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + add)).toISOString().slice(0, 10).replace(/-/g, "");
+const jobLabel = (r) => r.title + (r.company ? ` – ${r.company}` : "");
+const whenText = (n) => (n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
+function googleCalLink(r) {
+  const d = new Date(r.deadline);
+  const details = `Last day to apply for ${r.title}${r.company ? " at " + r.company : ""}.${r.url ? "\n\nApply: " + r.url : ""}\n\nSaved with Job Hunt (kazi-job-hunt-agent.netlify.app)`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("Deadline: " + jobLabel(r))}&dates=${ymd(d)}/${ymd(d, 1)}&details=${encodeURIComponent(details)}`;
+}
+function icsFile(items) {
+  const t = (s) => String(s || "").replace(/[\\;,]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n");
+  const fold = (line) => line.match(/.{1,72}/gu).join("\r\n ");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const uid = (r) => [...(r.title + r.company)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  const alarm = (trigger, text) => ["BEGIN:VALARM", `TRIGGER:${trigger}`, "ACTION:DISPLAY", `DESCRIPTION:${t(text)}`, "END:VALARM"];
+  const events = items.filter((r) => r.deadline).flatMap((r) => {
+    const d = new Date(r.deadline);
+    return ["BEGIN:VEVENT", `UID:${uid(r)}-${ymd(d)}@kazi-job-hunt-agent`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${ymd(d)}`, `DTEND;VALUE=DATE:${ymd(d, 1)}`, `SUMMARY:${t("Deadline: " + jobLabel(r))}`,
+      `DESCRIPTION:${t(`Last day to apply for ${r.title}${r.company ? " at " + r.company : ""}.${r.url ? "\nApply: " + r.url : ""}`)}`,
+      ...(r.url ? [`URL:${r.url}`] : []), "TRANSP:TRANSPARENT",
+      // all-day events start at 00:00, so -P2DT15H = 9 am three days before, -PT15H = 9 am the day before
+      ...alarm("-P2DT15H", `3 days left: ${jobLabel(r)}`), ...alarm("-PT15H", `Closes tomorrow: ${jobLabel(r)}`), "END:VEVENT"];
+  });
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Job Hunt//Deadlines//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...events, "END:VCALENDAR"];
+  return new Blob([lines.map(fold).join("\r\n") + "\r\n"], { type: "text/calendar" });
+}
+
+function openRemind(r) {
+  if (!r?.deadline) return toast("This job has no deadline to remind you about.");
+  saveJob(r);
+  state.remind = r;
+  const n = daysLeft(r.deadline);
+  $("rTitle").textContent = jobLabel(r);
+  $("rWhen").textContent = `Closes ${fmtDate(new Date(r.deadline))} · ${n === 0 ? "today" : n + (n === 1 ? " day" : " days") + " left"}`;
+  $("rGoogle").href = googleCalLink(r);
+  updateNotifyBtn();
+  $("remindDlg").showModal();
+}
+$("rClose").addEventListener("click", () => $("remindDlg").close());
+$("remindDlg").addEventListener("click", (e) => { if (e.target === $("remindDlg")) $("remindDlg").close(); });
+$("rIcs").addEventListener("click", () => {
+  download(icsFile([state.remind]), `Deadline_${state.remind.title.replace(/[^\w]+/g, "_").slice(0, 30)}.ics`);
+  toast("Open the downloaded file to add it to your calendar");
+});
+$("icsAll").addEventListener("click", () => {
+  const items = loadSaved().filter((s) => s.deadline && daysLeft(new Date(s.deadline)) >= 0);
+  if (!items.length) return toast("None of your saved jobs has an upcoming deadline.");
+  download(icsFile(items), "job_deadlines.ics");
+  toast(`${items.length} deadline${items.length > 1 ? "s" : ""} in the file: open it to add them to your calendar`);
+});
+
+async function enableNotify() {
+  if (!("Notification" in window)) return toast("This browser can't show notifications. Use the calendar option.");
+  const p = await Notification.requestPermission();
+  updateNotifyBtn();
+  if (p === "granted") { localStorage.removeItem("lastNotified"); toast("Done: you'll get a notification when a saved deadline is 3 days away"); checkDue(); }
+  else toast("Notifications are blocked for this site. Use the calendar option instead.");
+}
+function updateNotifyBtn() {
+  const on = "Notification" in window && Notification.permission === "granted";
+  $("notifyBtn").textContent = on ? "✓ Browser reminders on" : "Turn on browser reminders";
+  $("notifyBtn").disabled = on;
+  $("rNotify").querySelector("b").textContent = on ? "✓ This browser (on)" : "This browser";
+}
+$("notifyBtn").addEventListener("click", enableNotify);
+$("rNotify").addEventListener("click", enableNotify);
+
+function checkDue() {
+  const due = loadSaved().map((s) => ({ ...s, n: s.deadline ? daysLeft(new Date(s.deadline)) : null }))
+    .filter((s) => s.n !== null && s.n >= 0 && s.n <= 3).sort((a, b) => a.n - b.n);
+  const el = $("dueAlert");
+  if (!due.length || sessionStorage.getItem("dueDismissed") === String(due.length)) return el.classList.add("hidden");
+  el.innerHTML = `<span class="due-text"><b>⏰ ${due.length === 1 ? "A deadline is" : due.length + " deadlines are"} close:</b> ` +
+    due.slice(0, 3).map((s) => `${esc(jobLabel(s))} closes <b>${whenText(s.n)}</b>`).join(" · ") +
+    (due.length > 3 ? ` · +${due.length - 3} more` : "") + `</span>
+    <button class="ghost small" id="dueOpen" type="button">Open my list</button>
+    <button class="icon" id="dueClose" type="button" aria-label="Dismiss">✕</button>`;
+  el.classList.remove("hidden");
+  $("dueOpen").onclick = () => { $("results").classList.remove("hidden"); switchTab("saved"); $("results").scrollIntoView({ behavior: "smooth" }); };
+  $("dueClose").onclick = () => { sessionStorage.setItem("dueDismissed", String(due.length)); el.classList.add("hidden"); };
+  // one browser notification per day, only if the visitor turned them on
+  const today = new Date().toISOString().slice(0, 10);
+  if ("Notification" in window && Notification.permission === "granted" && localStorage.getItem("lastNotified") !== today) {
+    localStorage.setItem("lastNotified", today);
+    try {
+      new Notification(due.length === 1 ? "A job deadline is close" : `${due.length} job deadlines are close`,
+        { body: due.slice(0, 3).map((s) => `${jobLabel(s)}: closes ${whenText(s.n)}`).join("\n"), tag: "job-deadlines" });
+    } catch { /* some mobile browsers only allow notifications from a service worker */ }
+  }
+}
+checkDue();
+setInterval(checkDue, 60 * 60 * 1000);
 
 // ------------------------------------------------------------ nav shadow
 addEventListener("scroll", () => document.querySelector(".nav").classList.toggle("scrolled", scrollY > 10));

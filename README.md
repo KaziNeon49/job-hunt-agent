@@ -60,6 +60,8 @@ Live: **https://kazi-job-hunt-agent.netlify.app**
 - `site/js/engine.js`: the same CV reading, role suggestion, TF-IDF scoring, level check, deadline reader and cover letter as the Python package, ported to JavaScript.
 - `site/js/sources.js`: the four job APIs with a 6-hour cache in `localStorage`. Himalayas gives each job's closing date, shown as a deadline on the card.
 - `site/js/app.js`: the page: upload (PDF via pdf.js, DOCX via mammoth), job cards, cover letter drawer, Bangladeshi circular search links, paste-a-circular check and a saved list with CSV export.
+- Each job card shows a short description (click to expand), plus "Also on LinkedIn · bdjobs" links. bdjobs puts no search terms in its URL, so the bdjobs link is a Google search of bdjobs circulars from the last 30 days.
+- **Deadline reminders:** the bell on a card saves the job to *My list* and offers a calendar file (`.ics`, with alerts 3 days and 1 day before; works on phones, Outlook and Apple Calendar even when the site is closed), a Google Calendar link, or browser notifications. When a saved deadline is 3 days away or closer, a banner (and a notification, if turned on) appears when the site is opened. Everything is kept in the visitor's browser; there is no server or email.
 - `build_site.py` regenerates `site/js/data.js` from `agent/skills.py` and `agent/roles.py`, so the skill list has one source.
 
 Himalayas does not allow requests from browsers, so `site/_redirects` makes Netlify proxy `/proxy/<site>/...` to all four APIs. `serve_site.py` does the same locally:

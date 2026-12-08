@@ -23,6 +23,8 @@
   </nav>
 </header>
 
+<div class="due hidden" id="dueAlert" role="status"></div>
+
 <main>
   <!-- ============ HERO + UPLOAD ============ -->
   <section class="hero" id="top">
@@ -85,7 +87,7 @@
     <div class="tabs" role="tablist">
       <button class="tab active" data-tab="remote" role="tab">Remote jobs <span class="count" id="countRemote">0</span></button>
       <button class="tab" data-tab="bd" role="tab">Bangladesh circulars</button>
-      <button class="tab" data-tab="saved" role="tab">My circulars <span class="count" id="countSaved">0</span></button>
+      <button class="tab" data-tab="saved" role="tab">My list <span class="count" id="countSaved">0</span></button>
     </div>
 
     <!-- remote -->
@@ -133,9 +135,15 @@
 
     <!-- saved -->
     <div class="tabpane hidden" id="pane-saved">
-      <p class="muted">Circulars you checked, nearest deadline first. Saved only in this browser.</p>
+      <div class="saved-head">
+        <p class="muted">Jobs you saved and circulars you checked, nearest deadline first. Saved only in this browser.</p>
+        <div class="saved-actions hidden" id="savedActions">
+          <button class="ghost small" id="icsAll" type="button">Add all deadlines to my calendar</button>
+          <button class="ghost small" id="notifyBtn" type="button">Turn on browser reminders</button>
+          <button class="ghost small" id="exportSaved" type="button">Download as CSV</button>
+        </div>
+      </div>
       <div class="cards" id="savedCards"></div>
-      <button class="ghost small hidden" id="exportSaved" type="button">Download as CSV</button>
     </div>
   </section>
 
@@ -170,6 +178,20 @@
     </div>
   </div>
 </aside>
+
+<!-- deadline reminder -->
+<dialog class="remind" id="remindDlg">
+  <div class="remind-head">
+    <div><p class="eyebrow">Deadline reminder</p><h3 id="rTitle"></h3><p class="muted" id="rWhen"></p></div>
+    <button class="icon" id="rClose" type="button" aria-label="Close">✕</button>
+  </div>
+  <p class="saved-note">✓ Saved to <b>My list</b>. Where should we remind you?</p>
+  <div class="remind-opts">
+    <button class="opt" id="rIcs" type="button"><b>Phone / Outlook / Apple calendar</b><span>Downloads a calendar file with alerts 3 days and 1 day before. Works even when this site is closed.</span></button>
+    <a class="opt" id="rGoogle" target="_blank" rel="noopener"><b>Google Calendar ↗</b><span>Adds the last day to your Google Calendar with your usual alert.</span></a>
+    <button class="opt" id="rNotify" type="button"><b>This browser</b><span>A notification and a banner when you open this site in the last 3 days.</span></button>
+  </div>
+</dialog>
 
 <footer>
   <p>Jobs from <a href="https://himalayas.app" target="_blank" rel="noopener">Himalayas</a>, <a href="https://jobicy.com" target="_blank" rel="noopener">Jobicy</a>, <a href="https://remoteok.com" target="_blank" rel="noopener">Remote OK</a> and <a href="https://remotive.com" target="_blank" rel="noopener">Remotive</a>. Apply on their pages.</p>
