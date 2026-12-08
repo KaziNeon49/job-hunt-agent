@@ -46,8 +46,8 @@ with st.sidebar:
     else:
         cv_bytes = None
     extra = st.text_area("Anything new that is not in the CV yet? (optional)",
-                         placeholder="e.g. Built an AI Review Analyzer (Python, scikit-learn, Streamlit): "
-                                     "machine learning app that reads Bangla and English reviews.",
+                         placeholder="e.g. Built a sales dashboard (Power BI, SQL): "
+                                     "tracked monthly revenue for 3 branches.",
                          height=110)
 
     st.header("2 · What to look for")
@@ -60,7 +60,8 @@ with st.sidebar:
 
 st.title("🎯 Job Hunt Agent")
 st.caption("Reads your CV → finds remote Data/AI jobs you are allowed to apply for → scores the fit → "
-           "drafts a cover letter from your own CV. Free: no paid AI, runs on your computer.")
+           "drafts a cover letter from your own CV. Free: no paid AI.")
+st.caption("🔒 Your CV is read only while this page is open. It is not saved or sent anywhere.")
 
 if not cv_bytes:
     st.info("Upload your CV in the left panel to start.")
