@@ -262,9 +262,44 @@ function switchTab(name) {
   if (name === "saved") renderSaved();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
-document.querySelector('a[href="#bd"]').addEventListener("click", (e) => {
-  if (!state.scored.length) return; e.preventDefault(); switchTab("bd"); $("results").scrollIntoView({ behavior: "smooth" });
-});
+document.querySelectorAll('a[href="#bd"]').forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault(); $("results").classList.remove("hidden"); switchTab("bd");
+  (state.roles.length ? $("results") : $("sectorGrid").previousElementSibling).scrollIntoView({ behavior: "smooth" });
+}));
+
+// ------------------------------------------------------------ Bangladesh sectors
+// [name, বাংলা, search words used on bdjobs/Google, LinkedIn keyword]
+const SECTORS = [
+  ["Bank & Finance", "ব্যাংক ও আর্থিক", "bank OR finance OR insurance", "bank"],
+  ["NGO & Development", "এনজিও ও উন্নয়ন", "NGO OR development OR humanitarian", "NGO"],
+  ["Garments & Textile", "গার্মেন্টস ও টেক্সটাইল", "garments OR textile OR RMG OR merchandiser", "garments"],
+  ["Pharmaceutical", "ওষুধ শিল্প", "pharmaceutical OR pharma", "pharmaceutical"],
+  ["Telecom", "টেলিকম", "telecom OR telecommunication", "telecom"],
+  ["IT & Software", "আইটি ও সফটওয়্যার", "software OR IT OR developer", "software"],
+  ["Government", "সরকারি", "government OR ministry OR directorate", "government"],
+  ["Education & Teaching", "শিক্ষা ও শিক্ষকতা", "teacher OR lecturer OR school OR university", "teacher"],
+  ["Engineering", "ইঞ্জিনিয়ারিং", "engineer OR engineering", "engineer"],
+  ["Sales & Marketing", "সেলস ও মার্কেটিং", "sales OR marketing", "marketing"],
+  ["Accounts & Audit", "অ্যাকাউন্টস ও অডিট", "accounts OR accountant OR audit", "accountant"],
+  ["HR & Admin", "এইচআর ও অ্যাডমিন", "HR OR \"human resources\" OR admin", "human resources"],
+  ["Healthcare & Hospital", "স্বাস্থ্য ও হাসপাতাল", "doctor OR nurse OR hospital OR medical", "hospital"],
+  ["Supply Chain & Logistics", "সাপ্লাই চেইন ও লজিস্টিকস", "\"supply chain\" OR logistics OR procurement", "supply chain"],
+  ["Media & Advertising", "মিডিয়া ও বিজ্ঞাপন", "media OR advertising OR journalist", "media"],
+  ["Hotel & Tourism", "হোটেল ও পর্যটন", "hotel OR tourism OR restaurant", "hotel"],
+];
+function renderSectors() {
+  $("sectorGrid").innerHTML = SECTORS.map(([name, bn, words, li]) => {
+    const g = encodeURIComponent(`site:bdjobs.com (${words})`);
+    const jobs = encodeURIComponent(`${li} job circular Bangladesh`);
+    return `<div class="sector"><h4>${esc(name)}</h4><p class="bn">${bn}</p><div class="sector-links">
+      <a href="https://www.google.com/search?q=${g}&tbs=qdr:m" target="_blank" rel="noopener" title="bdjobs circulars, last 30 days">bdjobs</a>
+      <a href="${linkedinLink(li, "Bangladesh")}" target="_blank" rel="noopener" title="LinkedIn jobs in Bangladesh, newest first">LinkedIn</a>
+      <a href="https://www.google.com/search?q=${jobs}&ibp=htl;jobs" target="_blank" rel="noopener" title="Google Jobs">Google</a>
+      ${name === "Government" ? `<a href="https://alljobs.teletalk.com.bd" target="_blank" rel="noopener">Teletalk</a>` : ""}
+    </div></div>`;
+  }).join("");
+}
+renderSectors();
 
 // ------------------------------------------------------------ Bangladesh circulars
 function renderBD() {

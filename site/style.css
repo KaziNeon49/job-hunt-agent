@@ -259,3 +259,16 @@ footer p { margin: 4px 0; }
 .remind .opt b { font-size: 15px; }
 .remind .opt span { font-size: 13px; color: var(--muted); }
 @media (max-width: 520px) { .due { top: 58px; margin: 8px 10px 0; } }
+
+/* ---------- Bangladesh sectors ---------- */
+.sectors-intro { margin-top: 34px; }
+.sector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.sector { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; }
+.sector h4 { margin: 0; font-size: 16px; }
+.sector .bn { margin: 2px 0 12px; color: var(--muted); font-size: 13.5px; }
+.sector-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.sector-links a { text-decoration: none; font-size: 13.5px; font-weight: 500; padding: 6px 11px; border-radius: 999px; background: #f3eee6; }
+.sector-links a:first-child { background: var(--ink); color: #fff; }
+.sector-links a:hover { background: var(--accent); color: #fff; }
+
+.sector-jump { display: block; margin-top: 6px; text-decoration: none; }
