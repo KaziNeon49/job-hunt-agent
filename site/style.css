@@ -271,4 +271,44 @@ footer p { margin: 4px 0; }
 .sector-links a:first-child { background: var(--ink); color: #fff; }
 .sector-links a:hover { background: var(--accent); color: #fff; }
 
-.sector-jump { display: block; margin-top: 6px; text-decoration: none; }
+
+/* ---------- big, easy choices: Remote / Bangladesh / My list ---------- */
+.t-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: #f3eee6; color: var(--ink); transition: .15s; }
+.t-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.t-text { display: flex; flex-direction: column; text-align: left; line-height: 1.25; }
+.t-text b { font-size: 16px; font-weight: 600; }
+.t-text small { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.tabs { position: sticky; top: 62px; z-index: 15; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%;
+  background: rgba(247, 243, 236, .92); backdrop-filter: blur(8px); padding: 8px 0; border-radius: 0; margin-bottom: 20px; overflow: visible; }
+.tab { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 2px solid var(--line); color: var(--ink); white-space: normal; cursor: pointer; transition: .15s; }
+.tab:hover { border-color: var(--ink); transform: translateY(-1px); }
+.tab.remote .t-icon { background: #e6effc; color: #2457c5; }
+.tab.bd .t-icon { background: #e2f4ec; color: #136b49; }
+.tab.saved .t-icon { background: #fff2dc; color: #8a5a00; }
+.tab.active { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 10px 26px rgba(20, 32, 51, .22); }
+.tab.active small { color: rgba(255, 255, 255, .72); }
+.tab.active .t-icon { background: var(--accent); color: #fff; }
+.tab.active .count { background: var(--accent); }
+
+.choose-label { margin: 26px 0 10px; font-weight: 600; color: var(--ink-2); }
+.choose { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 560px; }
+.choice { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 2px solid var(--line); text-decoration: none; color: var(--ink); transition: .15s; }
+.choice:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: var(--shadow); }
+.choice.remote .t-icon { background: #e6effc; color: #2457c5; }
+.choice.bd .t-icon { background: #e2f4ec; color: #136b49; }
+.choice.bd { border-color: #bfe5d3; }
+.choice.remote { border-color: #c9d9f5; }
+
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 122, 69, .55); } 100% { box-shadow: 0 0 0 22px rgba(255, 122, 69, 0); } }
+.upload-card.pulse { animation: pulse 1s ease-out 2; }
+
+@media (max-width: 700px) {
+  .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; top: 56px; }
+  .tab { flex-direction: column; text-align: center; gap: 6px; padding: 10px 6px; }
+  .tab .t-text { text-align: center; align-items: center; }
+  .tab .t-text b { font-size: 13.5px; }
+  .tab .t-text small { display: none; }
+  .t-icon { width: 34px; height: 34px; }
+}
+@media (max-width: 420px) { .choose { grid-template-columns: 1fr; } }

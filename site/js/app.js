@@ -262,6 +262,12 @@ function switchTab(name) {
   if (name === "saved") renderSaved();
 }
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+$("chooseRemote").addEventListener("click", (e) => {
+  e.preventDefault();
+  if (state.scored.length) { switchTab("remote"); return $("results").scrollIntoView({ behavior: "smooth" }); }
+  $("uploadCard").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("uploadCard").classList.remove("pulse"); void $("uploadCard").offsetWidth; $("uploadCard").classList.add("pulse");
+});
 document.querySelectorAll('a[href="#bd"]').forEach((a) => a.addEventListener("click", (e) => {
   e.preventDefault(); $("results").classList.remove("hidden"); switchTab("bd");
   (state.roles.length ? $("results") : $("sectorGrid").previousElementSibling).scrollIntoView({ behavior: "smooth" });

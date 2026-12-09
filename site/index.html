@@ -32,6 +32,17 @@
       <p class="eyebrow">Free · No sign-up · Your CV stays on your device</p>
       <h1>Find every job<br /><em>your CV fits.</em></h1>
       <p class="lead">Drop in your CV. You get the jobs you can actually apply for from your country, how well you match each one, the deadline, and a cover letter written from your own CV.</p>
+      <p class="choose-label">What are you looking for?</p>
+      <div class="choose">
+        <a class="choice remote" href="#uploadCard" id="chooseRemote">
+          <span class="t-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+          <span class="t-text"><b>Remote jobs</b><small>Upload your CV · matched for you</small></span>
+        </a>
+        <a class="choice bd" href="#bd">
+          <span class="t-icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span>
+          <span class="t-text"><b>Jobs in Bangladesh</b><small>bdjobs · LinkedIn · 16 sectors</small></span>
+        </a>
+      </div>
     </div>
 
     <div class="upload-card" id="uploadCard">
@@ -42,7 +53,6 @@
         <span>or <u>browse</u> · PDF, DOCX or TXT</span>
       </label>
       <button class="link-btn" id="sampleBtn" type="button">No CV handy? Try a sample one →</button>
-      <a class="link-btn sector-jump" href="#bd">Or browse Bangladeshi jobs by sector →</a>
       <p class="fine" id="fileNote"></p>
     </div>
   </section>
@@ -86,9 +96,18 @@
   <!-- ============ RESULTS ============ -->
   <section class="hidden" id="results">
     <div class="tabs" role="tablist">
-      <button class="tab active" data-tab="remote" role="tab">Remote jobs <span class="count" id="countRemote">0</span></button>
-      <button class="tab" data-tab="bd" role="tab">Bangladesh circulars</button>
-      <button class="tab" data-tab="saved" role="tab">My list <span class="count" id="countSaved">0</span></button>
+      <button class="tab remote active" data-tab="remote" role="tab">
+        <span class="t-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+        <span class="t-text"><b>Remote jobs <span class="count" id="countRemote">0</span></b><small>Work from home for companies abroad</small></span>
+      </button>
+      <button class="tab bd" data-tab="bd" role="tab">
+        <span class="t-icon"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg></span>
+        <span class="t-text"><b>Jobs in Bangladesh</b><small>bdjobs · LinkedIn · 16 sectors</small></span>
+      </button>
+      <button class="tab saved" data-tab="saved" role="tab">
+        <span class="t-icon"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></span>
+        <span class="t-text"><b>My list <span class="count" id="countSaved">0</span></b><small>Saved jobs &amp; reminders</small></span>
+      </button>
     </div>
 
     <!-- remote -->
