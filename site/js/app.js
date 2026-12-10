@@ -210,7 +210,8 @@ function cardHTML(r, i) {
   </article>`;
 }
 const BELL = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
-const snippet = (s, n = 700) => { const t = String(s).replace(/([a-z0-9)][:.!?])(?=[A-Z])/g, "$1 ").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).replace(/\s\S*$/, "") + "…" : t; };
+const snippet = (s, n = 700) => { const t = String(s).replace(/(^|\s)#{1,6}\s*/g, "$1").replace(/\*\*|__|`/g, "").replace(/\b(Overview|Summary|Description|Responsibilities|Requirements|About Us|About the Role)(?=[A-Z])/g, "$1: ")
+    .replace(/([a-z0-9)][:.!?])(?=[A-Z])/g, "$1 ").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n).replace(/\s\S*$/, "") + "…" : t; };
 // shared clicks on any card list: read more, cover letter, reminder
 function cardClicks(list) {
   return (e) => {
@@ -485,3 +486,16 @@ setInterval(checkDue, 60 * 60 * 1000);
 
 // ------------------------------------------------------------ nav shadow
 addEventListener("scroll", () => document.querySelector(".nav").classList.toggle("scrolled", scrollY > 10));
+
+// ------------------------------------------------------------ demo mode (for screenshots): ?demo=results | bd | letter
+const DEMO = new URLSearchParams(location.search).get("demo");
+if (DEMO) (async () => {
+  const t = await (await fetch("sample_cv.txt")).text();
+  await loadCV(t, "✓ Using a made-up sample CV");
+  if (DEMO === "profile") return scrollTo(0, $("profilePanel").offsetTop - 70);
+  await runSearch(false);
+  if (DEMO === "bd") switchTab("bd");
+  scrollTo(0, $("results").offsetTop - 70);
+  if (DEMO === "letter") openDrawer(visibleJobs()[0]);
+  document.documentElement.classList.add("demo-ready");
+})();
